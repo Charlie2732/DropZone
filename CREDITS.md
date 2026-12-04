@@ -39,6 +39,17 @@ trademark or artwork is used or copied.
 - Source: `src/DropZone.Web/Components/TouchControls.razor` and `TouchControls.razor.css`.
 - License: same as the DropZone project.
 
+## Fullscreen graphics and home screen icon
+
+Original work made for DropZone (feature 008): a 7 × 7 pixel fullscreen icon (four corners), a 9 × 11
+pixel share symbol drawn for the iPhone instructions (not Apple's icon), and the home screen icon, a T
+block falling toward a row of blocks inside a brick frame, on a 32 × 32 grid. All in DropZone's palette.
+
+- Source: `src/DropZone.Web/Components/FullscreenIcon.razor`,
+  `src/DropZone.Web/Components/HomeScreenHelp.razor` and `src/DropZone.Web/wwwroot/img/icon.svg`;
+  `icon-180.png`, `icon-192.png` and `icon-512.png` in the same folder are renderings of that SVG.
+- License: same as the DropZone project.
+
 ## Music
 
 Original work made for DropZone (feature 003): "DropZone Theme", C minor, 160 BPM, 24 bars (36 s),

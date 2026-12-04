@@ -16,6 +16,9 @@ public sealed class GameSession
     private readonly SoundDirector _sound = new();
     private bool _wasGameOver;
 
+    /// <summary>The help panel paused a running game, so closing it must resume.</summary>
+    private bool _pausedByHelp;
+
     /// <summary>Time spent on the splash and title fade, at most <see cref="IntroDuration"/>.</summary>
     private TimeSpan _intro;
 
@@ -29,6 +32,39 @@ public sealed class GameSession
     public FallingBlockGame Game { get; }
 
     public bool Muted => _sound.Muted;
+
+    /// <summary>The home screen help panel is shown (feature 008, research.md R4).</summary>
+    public bool HelpOpen { get; private set; }
+
+    /// <summary>Contract C51–C52: shows the panel, pausing a running game. Not on the splash.</summary>
+    public IReadOnlyList<AudioCommand> OpenHelp()
+    {
+        if (HelpOpen || Screen == Screen.Splash)
+        {
+            return [];
+        }
+
+        var commands = TogglePauseIf(Screen == Screen.Game && Game.Status == GameStatus.Running);
+        _pausedByHelp = Screen == Screen.Game && Game.IsPaused && commands.Count > 0;
+        HelpOpen = true;
+        return commands;
+    }
+
+    /// <summary>Contract C51–C52: hides the panel, resuming only a game the panel paused.</summary>
+    public IReadOnlyList<AudioCommand> CloseHelp()
+    {
+        if (!HelpOpen)
+        {
+            return [];
+        }
+
+        HelpOpen = false;
+        var commands = TogglePauseIf(_pausedByHelp);
+        _pausedByHelp = false;
+        return commands;
+    }
+
+    private IReadOnlyList<AudioCommand> TogglePauseIf(bool condition) => condition ? TogglePause() : [];
 
     /// <summary>Contract C25: moves the splash and title fade forward.</summary>
     /// <returns><c>true</c> if <see cref="Screen"/> or <see cref="TitleReady"/> changed.</returns>
@@ -59,7 +95,7 @@ public sealed class GameSession
     /// <summary>Contract C26: from a ready title, begins a new game and its music.</summary>
     public IReadOnlyList<AudioCommand> Start()
     {
-        if (Screen != Screen.Title || !TitleReady)
+        if (HelpOpen || Screen != Screen.Title || !TitleReady)
         {
             return [];
         }
@@ -90,7 +126,7 @@ public sealed class GameSession
 
     public IReadOnlyList<AudioCommand> Restart()
     {
-        if (Screen != Screen.Game)
+        if (HelpOpen || Screen != Screen.Game)
         {
             return [];
         }
@@ -102,7 +138,7 @@ public sealed class GameSession
     /// <summary>Contract C27: pauses a running game or resumes a paused one; nothing at game over.</summary>
     public IReadOnlyList<AudioCommand> TogglePause()
     {
-        if (Screen != Screen.Game)
+        if (HelpOpen || Screen != Screen.Game)
         {
             return [];
         }

@@ -1,0 +1,29 @@
+@* Shown by the fullscreen button in iPhone browsers, which cannot make a page fullscreen (feature 008,
+   contracts/ui.md "Help panel"). It covers the whole screen, so nothing behind it can be touched. *@
+
+<div class="backdrop" data-testid="home-help" role="dialog" aria-modal="true" aria-labelledby="home-help-title">
+    <div class="panel">
+        <h2 class="heading" id="home-help-title"><PixelText Text="Fullskärm" /></h2>
+
+        <p class="step">
+            <PixelText Text="1. Tryck på Dela" />
+            @* DropZone's own share symbol: a box with an arrow up out of it. *@
+            <svg class="share" viewBox="0 0 9 11" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+                <path fill="currentColor" d="M4 0h1v1h1v1h1v1h-2v4h-1v-4h-2v-1h1v-1h1zM0 4h3v1h-2v5h7v-5h-2v-1h3v7h-9z" />
+            </svg>
+        </p>
+        <p class="step">
+            <PixelText Text="2. Välj Lägg till på" />@(" ")<PixelText Text="hemskärmen" />
+        </p>
+        <p class="after">
+            <PixelText Text="Öppna sedan spelet" />@(" ")<PixelText Text="därifrån." />
+        </p>
+
+        <button type="button" class="close" data-testid="home-help-close" @onclick="OnClose"><PixelText Text="Stäng" /></button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+}

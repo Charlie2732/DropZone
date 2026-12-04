@@ -26,11 +26,31 @@
     line-height: 0;
 }
 
+/* The heading shares the play field's column, so it is centered over it and not over the side panel too
+   (feature 008). */
 .board {
-    display: flex;
-    align-items: flex-start;
-    gap: calc(var(--px) * 6);
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: center;
+    align-items: start;
+    column-gap: calc(var(--px) * 6);
+    row-gap: calc(var(--px) * 4);
 }
+
+    .board > .title {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .board > .play-field {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .board > .hud {
+        grid-column: 2;
+        grid-row: 2;
+    }
 
 /* FR-005: every cell edge drawn 1 pixel wide in grid color. FR-006: brick frame on all four sides. */
 .play-area {
@@ -237,7 +257,9 @@
 
 /* Sound button (research.md R12): same shape as the restart button, in the quieter panel colors. */
 .sound,
-.pause {
+.pause,
+.fullscreen,
+.icon-button {
     font: inherit;
     padding: calc(var(--px) * 3) calc(var(--px) * 4);
     border: 0;
@@ -256,7 +278,9 @@
 }
 
     .sound:hover,
-    .pause:hover {
+    .pause:hover,
+    .fullscreen:hover,
+    .icon-button:hover {
         background: var(--c-stone);
     }
 
@@ -265,22 +289,85 @@
     }
 
     .sound:focus-visible,
-    .pause:focus-visible {
+    .pause:focus-visible,
+    .fullscreen:focus-visible,
+    .icon-button:focus-visible {
         outline: var(--px) solid var(--c-paper);
         outline-offset: var(--px);
     }
 
-.speaker {
+.speaker,
+.icon-button ::deep .expand,
+.fullscreen ::deep .expand {
     width: calc(var(--font-px) * 7);
     height: calc(var(--font-px) * 7);
     image-rendering: pixelated;
 }
 
+/* Fullscreen (feature 008, contracts/ui.md). The icon-only buttons: top right on the title screen, and in
+   the phone's status row. */
+.icon-button {
+    --font-px: max(2px, var(--px));
+    padding: calc(var(--px) * 3);
+}
+
+.title-fullscreen {
+    position: absolute;
+    top: max(calc(var(--px) * 2), env(safe-area-inset-top, 0px));
+    right: max(calc(var(--px) * 2), env(safe-area-inset-right, 0px));
+}
+
+.touch-fullscreen {
+    display: none;
+}
+
+/* The containing block of the title screen's corner button. */
+.game {
+    position: relative;
+}
+
+/* In fullscreen on a computer or in landscape (research.md R5): the layout is 24.9 cells high, so 25 are
+   enough, and the cell steps in whole device pixels so that display scaling does not waste the room. */
+@media (pointer: fine), (pointer: none), (orientation: landscape) {
+    .game.is-fullscreen {
+        --dot: 1px;
+        --cell: max(8px, round(down, min(100vh / 25, 100vw / 24), var(--dot) * 8));
+        --font-px: max(2px, round(down, calc(var(--px) * 0.6), var(--dot)));
+    }
+}
+
+@media ((pointer: fine) or (pointer: none) or (orientation: landscape)) and (min-resolution: 1.25dppx) {
+    .game.is-fullscreen {
+        --dot: 0.8px;
+    }
+}
+
+@media ((pointer: fine) or (pointer: none) or (orientation: landscape)) and (min-resolution: 1.5dppx) {
+    .game.is-fullscreen {
+        --dot: calc(1px / 1.5);
+    }
+}
+
+@media ((pointer: fine) or (pointer: none) or (orientation: landscape)) and (min-resolution: 1.75dppx) {
+    .game.is-fullscreen {
+        --dot: calc(1px / 1.75);
+    }
+}
+
+@media ((pointer: fine) or (pointer: none) or (orientation: landscape)) and (min-resolution: 2dppx) {
+    .game.is-fullscreen {
+        --dot: 0.5px;
+    }
+}
+
+/* Tight lines (feature 008): with the fullscreen button and its hint, the side panel must still fit a
+   650 pixel high window at game over. The keys' own ink edges keep the lines apart. */
 .hint {
     --font-px: max(2px, round(down, calc(var(--px) / 2), 1px));
     display: flex;
     flex-direction: column;
-    gap: calc(var(--px) * 2);
+    gap: 0;
+    padding-block: calc(var(--px) * 2);
     color: var(--c-mist);
 }
 
@@ -389,6 +476,11 @@ kbd {
     display: none;
 }
 
+/* Quieter while sound is off, as the desktop button. */
+.sound-state[aria-pressed="true"] {
+    color: var(--c-mist);
+}
+
 /* Landscape on a touch screen keeps the desktop layout, clear of a notch at the side. */
 @media (pointer: coarse) {
     .game {
@@ -403,6 +495,10 @@ kbd {
         /* One device pixel. A cell is a whole number of 8 × 8 art pixels of device pixels. */
         --dot: 1px;
         --status-row: 32px;
+        /* The framed boxes in the row, the next block and its two buttons, are this high, and the buttons'
+           icons are drawn with this many pixels per art pixel. */
+        --row-box: 20px;
+        --row-icon: 2px;
         /* The same height as the controller's in Components/TouchControls.razor.css. */
         --controller: min(25dvh, calc(140px + env(safe-area-inset-bottom, 0px)));
         --gap: 4px;
@@ -419,11 +515,12 @@ kbd {
     }
 
     /* The game screen: no heading, and the side panel becomes a row above the play area. */
-    .game > h1.title:not(.logo) {
+    .board > .title {
         display: none;
     }
 
     .board {
+        display: flex;
         position: relative;
         /* The status row gets the whole screen width, not just the play area's (006). */
         align-self: stretch;
@@ -476,18 +573,56 @@ kbd {
         background-clip: padding-box;
     }
 
-    .sound-state {
-        --font-px: calc(var(--dot) * 4);
-        order: 2;
-        display: flex;
-        color: var(--c-paper);
-    }
 
     .pause,
     .restart,
     .sound,
+    .fullscreen,
     .hint {
         display: none;
+    }
+
+    /* The status row's two buttons, sound and fullscreen (008 research.md R5): in the row, as high as the
+       next block box, with a thin bevel that fits that height. */
+    .sound-state,
+    .touch-fullscreen {
+        --font-px: var(--row-icon);
+        display: flex;
+        flex: none;
+        width: 44px;
+        height: var(--row-box);
+        padding: 0;
+        position: relative;
+        z-index: 1;
+        box-shadow:
+            inset 0 0 0 2px var(--c-grid),
+            inset 4px 4px 0 0 var(--c-stone);
+    }
+
+    /* The touch target stays 44 × 44: an unseen area from just above the row to just below it. Below the
+       row there is only the gap and the frame, where nothing else can be touched. */
+    .sound-state::after,
+    .touch-fullscreen::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc((var(--row-box) - var(--status-row)) / 2 - 4px);
+        height: 44px;
+    }
+
+    /* A touch leaves :hover behind, which would look like a button still held. */
+    .sound-state:hover,
+    .touch-fullscreen:hover {
+        background: var(--c-grid);
+    }
+
+    .sound-state {
+        order: 2;
+    }
+
+    .touch-fullscreen {
+        order: 3;
     }
 
     /* Game over: a panel over the middle of the play area, which lies below the status row. */
@@ -541,6 +676,15 @@ kbd {
         --font-px: 2px;
         margin-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     }
+
+    .title-fullscreen {
+        --font-px: 3px;
+        top: calc(8px + env(safe-area-inset-top, 0px));
+        right: calc(8px + env(safe-area-inset-right, 0px));
+        width: 44px;
+        height: 44px;
+        padding: 0;
+    }
 }
 
 /* High-density screens: smaller device pixels, so the play area can use more of the screen. */
@@ -548,6 +692,8 @@ kbd {
     .game {
         --dot: 0.5px;
         --font-px: 1.5px;
+        --row-box: 28px;
+        --row-icon: 3px;
     }
 
     .stat {
@@ -558,16 +704,14 @@ kbd {
     .next {
         --next-cell: 12px;
     }
-
-    .sound-state {
-        --font-px: 3px;
-    }
 }
 
 @media (pointer: coarse) and (orientation: portrait) and (min-resolution: 3dppx) {
     .game {
         --dot: calc(1px / 3);
         --font-px: calc(5px / 3);
+        --row-box: calc(76px / 3);
+        --row-icon: calc(8px / 3);
     }
 
     .stat {

@@ -6,12 +6,14 @@
 @using DropZone.Core.Presentation
 @using DropZone.Web.Audio
 @using DropZone.Web.Components
+@using DropZone.Web.Display
 @implements IAsyncDisposable
 @inject AudioPlayer Audio
+@inject BrowserFullscreen Fullscreen
 
 <PageTitle>DropZone</PageTitle>
 
-<div class="game" data-testid="game" tabindex="0" @ref="_gameElement"
+<div class="game @(Fullscreen.IsFullscreen ? "is-fullscreen" : null)" data-testid="game" tabindex="0" @ref="_gameElement"
      @onkeydown="OnKeyDown" @onkeyup="OnKeyUp" @onfocusout="OnFocusOut">
     @if (_session.Screen == Screen.Splash)
     {
@@ -28,13 +30,22 @@
                 <button type="button" class="start" data-testid="start" @onclick="OnStartClick"><PixelText Text="Start" /></button>
             </div>
             <p class="copyright" data-testid="copyright"><PixelText Text="© 2026 DUTCH GAME STUDIOS" /></p>
+
+            @* 008 contracts/ui.md "Fullscreen button". *@
+            @if (OffersFullscreen)
+            {
+                <button type="button" class="icon-button title-fullscreen" data-testid="title-fullscreen" aria-label="@FullscreenName" @onclick="OnFullscreenClick">
+                    <FullscreenIcon Leave="Fullscreen.IsFullscreen" />
+                </button>
+            }
         </div>
     }
     else if (_session.Screen == Screen.Game)
     {
-        <h1 class="title"><PixelText Text="DropZone" /></h1>
-
         <div class="board">
+            @* 008 contracts/ui.md "Heading": in the play field's column. *@
+            <h1 class="title"><PixelText Text="DropZone" /></h1>
+
             @{
                 // 007 contracts/ui.md "Four rows".
                 var shake = Round.Effects.Select(RowClearAnimation.ShakeOffset).FirstOrDefault(offset => offset != 0);
@@ -109,13 +120,20 @@
                         <PixelText Text="Spelet är slut!" />@(" ")<PixelText Text="@($"Slutpoäng: {Round.Score.ToString(CultureInfo.InvariantCulture)}")" />@(" ")<span class="touch-hint"><PixelText Text="START: ny omgång" /></span>
                     }</p>
 
-                @* Touch layout only (005 contracts/ui.md): the sound button is not shown there. *@
-                <div class="sound-state" data-testid="sound-state" data-touch-surface>
+                @* Touch layout only: shows whether sound is on, and a tap turns it off or on, as SELECT does. *@
+                <button type="button" class="icon-button sound-state" data-testid="sound-state" aria-pressed="@(_session.Muted ? "true" : "false")" @onclick="OnSoundClick">
                     <svg class="speaker" viewBox="0 0 7 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
                         <path fill="currentColor" d="@(_session.Muted ? SpeakerOff : SpeakerOn)" />
                     </svg>
                     <span class="sr-only">@(_session.Muted ? "Ljud: av" : "Ljud: på")</span>
-                </div>
+                </button>
+
+                @if (OffersFullscreen)
+                {
+                    <button type="button" class="icon-button touch-fullscreen" data-testid="touch-fullscreen" aria-label="@FullscreenName" @onclick="OnFullscreenClick">
+                        <FullscreenIcon Leave="Fullscreen.IsFullscreen" />
+                    </button>
+                }
 
                 <button type="button" class="pause" data-testid="pause" @onclick="OnPauseClick"><PixelText Text="@(Round.IsPaused ? "Fortsätt" : "Paus")" /></button>
 
@@ -129,6 +147,14 @@
                     <PixelText Text="@(_session.Muted ? "Ljud: av" : "Ljud: på")" />
                 </button>
 
+                @if (OffersFullscreen)
+                {
+                    <button type="button" class="fullscreen" data-testid="fullscreen" aria-label="@FullscreenName" @onclick="OnFullscreenClick">
+                        <FullscreenIcon Leave="Fullscreen.IsFullscreen" />
+                        <PixelText Text="Fullskärm" />
+                    </button>
+                }
+
                 <div class="hint" data-testid="hint">
                     <span class="hint-line"><kbd><PixelText Text="←" /></kbd>@(" ")<kbd><PixelText Text="→" /></kbd>@(" ")<PixelText Text="flytta" /></span>
                     <span class="hint-line"><kbd><PixelText Text="↑" /></kbd>@(" ")<PixelText Text="rotera" /></span>
@@ -136,11 +162,20 @@
                     <span class="hint-line"><kbd><PixelText Text="P" /></kbd>@(" ")<PixelText Text="paus" /></span>
                     <span class="hint-line"><kbd><PixelText Text="R" /></kbd>@(" ")<PixelText Text="starta om" /></span>
                     <span class="hint-line"><kbd><PixelText Text="M" /></kbd>@(" ")<PixelText Text="ljud" /></span>
+                    @if (OffersFullscreen)
+                    {
+                        <span class="hint-line"><kbd><PixelText Text="F" /></kbd>@(" ")<PixelText Text="fullskärm" /></span>
+                    }
                 </div>
             </aside>
         </div>
 
         <TouchControls Controller="_touch" OnChanged="OnTouch" />
+    }
+
+    @if (_session.HelpOpen)
+    {
+        <HomeScreenHelp OnClose="OnHelpCloseClick" />
     }
 </div>
 
@@ -164,6 +199,10 @@
     private TimeSpan _lastTick;
 
     private FallingBlockGame Round => _session.Game;
+
+    private bool OffersFullscreen => Fullscreen.Offer != FullscreenOffer.None;
+
+    private string FullscreenName => Fullscreen.IsFullscreen ? "Lämna fullskärm" : "Fullskärm";
 
     // 006 contracts/ui.md "Play area cells": falling, then landed, then the shadow where the block will land.
     private string CellClass(
@@ -206,7 +245,11 @@
     private static string BurstStyle(ActiveClear effect, double seconds) => FormattableString.Invariant(
         $"--t: {seconds:0.###}; opacity: {RowClearAnimation.ParticleOpacity(effect):0.###};");
 
-    protected override void OnInitialized() => _touch = new TouchController(_session);
+    protected override void OnInitialized()
+    {
+        _touch = new TouchController(_session);
+        Fullscreen.Changed += OnFullscreenChanged;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -221,6 +264,54 @@
         _timer = new PeriodicTimer(TickInterval);
         _loop = RunLoopAsync(_timer, _cts.Token);
         _ = LoadAudioAsync();
+        _ = LoadFullscreenAsync();
+    }
+
+    /// <summary>Asks the browser what the fullscreen button can do, without holding up the game.</summary>
+    private async Task LoadFullscreenAsync()
+    {
+        await Fullscreen.InitAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Entered or left, by us or by the browser (Esc, back gesture). Keys and fingers may have lifted unseen
+    /// during the switch, so nothing stays held.
+    /// </summary>
+    private void OnFullscreenChanged()
+    {
+        Round.ReleaseAllInput();
+        _touch.ReleaseAll();
+        StateHasChanged();
+    }
+
+    /// <summary>The button and the F key. Must stay synchronous up to the browser call (008 research.md R1).</summary>
+    private void PressFullscreen()
+    {
+        switch (Fullscreen.Offer)
+        {
+            case FullscreenOffer.Toggle:
+                Fullscreen.Toggle();
+                break;
+            case FullscreenOffer.HomeScreenHelp:
+                OpenHelp();
+                break;
+        }
+    }
+
+    /// <summary>008 research.md R4: the panel pauses the game, and nothing stays held behind it.</summary>
+    private void OpenHelp()
+    {
+        Round.ReleaseAllInput();
+        _touch.ReleaseAll();
+        Play(_session.OpenHelp());
+        ResetClock();
+    }
+
+    private void CloseHelp()
+    {
+        Play(_session.CloseHelp());
+        ResetClock();
     }
 
     /// <summary>contracts/ui.md Audio wiring: prepare sound without holding up the game.</summary>
@@ -326,6 +417,29 @@
             return;
         }
 
+        var fullscreenKey = FullscreenKey.IsToggle(e.Key, e.Repeat, e.CtrlKey, e.AltKey, e.MetaKey);
+
+        // 008 contracts/ui.md "Keys": behind the help panel only closing it and the sound answer.
+        if (_session.HelpOpen)
+        {
+            if (fullscreenKey || e.Key == "Escape")
+            {
+                CloseHelp();
+            }
+            else if (e.Key is "m" or "M")
+            {
+                ToggleMute();
+            }
+
+            return;
+        }
+
+        if (fullscreenKey)
+        {
+            PressFullscreen();
+            return;
+        }
+
         switch (e.Key)
         {
             case "Enter":
@@ -406,6 +520,18 @@
         await _gameElement.FocusAsync();
     }
 
+    private async Task OnFullscreenClick()
+    {
+        PressFullscreen(); // before any await, while the browser still sees the click
+        await _gameElement.FocusAsync();
+    }
+
+    private async Task OnHelpCloseClick()
+    {
+        CloseHelp();
+        await _gameElement.FocusAsync();
+    }
+
     private async Task OnSoundClick()
     {
         ToggleMute();
@@ -426,6 +552,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        Fullscreen.Changed -= OnFullscreenChanged;
         _cts.Cancel();
         _timer?.Dispose();
         if (_loop is not null)
