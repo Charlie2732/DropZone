@@ -29,14 +29,12 @@ palette colors.
 - Source: `src/DropZone.Web/wwwroot/img/frame.svg`.
 - License: same as the DropZone project.
 
-## Touch controller graphics
+## Phone graphics
 
-Original work made for DropZone (feature 005): a directional pad drawn with CSS blocks, a round A button
-drawn on a 16 × 16 pixel grid as SVG, and small START and SELECT bars, all in DropZone's palette with its
-own pixel font. The layout follows the general idea of an 8-bit game controller; no console's logo,
-trademark or artwork is used or copied.
+Original work made for DropZone (feature 009): a 7 × 7 pixel pause icon (two bars, or a triangle while
+paused) and the gesture panel, drawn with CSS and the project's own pixel font. All in DropZone's palette.
 
-- Source: `src/DropZone.Web/Components/TouchControls.razor` and `TouchControls.razor.css`.
+- Source: `src/DropZone.Web/Components/PauseIcon.razor`, `GestureGuide.razor` and `GestureGuide.razor.css`.
 - License: same as the DropZone project.
 
 ## Fullscreen graphics and home screen icon

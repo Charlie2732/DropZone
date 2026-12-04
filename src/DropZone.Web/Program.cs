@@ -9,5 +9,6 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped<AudioPlayer>();
 builder.Services.AddScoped<BrowserFullscreen>();
+builder.Services.AddScoped<BrowserTouch>();
 
 await builder.Build().RunAsync();

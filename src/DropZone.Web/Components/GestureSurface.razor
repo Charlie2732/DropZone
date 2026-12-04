@@ -1,0 +1,46 @@
+@* DropZone's gestures (feature 009, contracts/ui.md): an unseen layer over the phone's game screen that passes
+   pointer events to GestureController, which holds the rules. It is not focusable: the game container keeps the
+   focus (005 research.md R1). *@
+@using DropZone.Core.Input
+@implements IHandleEvent
+
+<div class="gestures" data-testid="gestures" data-touch-surface @oncontextmenu:preventDefault
+     @onpointerdown="Down" @onpointerdown:preventDefault
+     @onpointermove="Moved"
+     @onpointerup="Up" @onpointercancel="Lost" @onlostpointercapture="Lost"></div>
+
+@code {
+    [Parameter, EditorRequired]
+    public GestureController Controller { get; set; } = null!;
+
+    /// <summary>The page's running clock.</summary>
+    [Parameter, EditorRequired]
+    public Func<TimeSpan> Clock { get; set; } = null!;
+
+    /// <summary>Called as a finger lands, before it is read.</summary>
+    [Parameter, EditorRequired]
+    public Action Landing { get; set; } = null!;
+
+    /// <summary>Raised only when a gesture changed something visible or asked for sound.</summary>
+    [Parameter]
+    public EventCallback<GestureUpdate> OnChanged { get; set; }
+
+    private Task Down(PointerEventArgs e)
+    {
+        Landing();
+        return Report(Controller.Press(e.PointerId, e.ClientX, e.ClientY, Clock()));
+    }
+
+    private Task Moved(PointerEventArgs e) => Report(Controller.Move(e.PointerId, e.ClientX, e.ClientY));
+
+    private Task Up(PointerEventArgs e) => Report(Controller.Release(e.PointerId, e.ClientX, e.ClientY, Clock()));
+
+    private Task Lost(PointerEventArgs e) => Report(Controller.Cancel(e.PointerId));
+
+    private Task Report(GestureUpdate update) =>
+        update.Changed || update.Commands.Count > 0 ? OnChanged.InvokeAsync(update) : Task.CompletedTask;
+
+    // A finger can send 120 moves a second. Render nothing unless something changed; the page renders when
+    // OnChanged is raised.
+    Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? arg) => callback.InvokeAsync(arg);
+}

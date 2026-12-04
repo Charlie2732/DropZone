@@ -10,6 +10,7 @@
 @implements IAsyncDisposable
 @inject AudioPlayer Audio
 @inject BrowserFullscreen Fullscreen
+@inject BrowserTouch PhoneScreen
 
 <PageTitle>DropZone</PageTitle>
 
@@ -117,10 +118,16 @@
 
                 <p class="status" data-testid="status" aria-live="polite" data-touch-surface>@if (Round.IsGameOver)
                     {
-                        <PixelText Text="Spelet är slut!" />@(" ")<PixelText Text="@($"Slutpoäng: {Round.Score.ToString(CultureInfo.InvariantCulture)}")" />@(" ")<span class="touch-hint"><PixelText Text="START: ny omgång" /></span>
+                        <PixelText Text="Spelet är slut!" />@(" ")<PixelText Text="@($"Slutpoäng: {Round.Score.ToString(CultureInfo.InvariantCulture)}")" />@(" ")<span class="touch-hint"><PixelText Text="Tryck för ny omgång" /></span>
                     }</p>
 
-                @* Touch layout only: shows whether sound is on, and a tap turns it off or on, as SELECT does. *@
+                @* Touch layout only (009 contracts/ui.md): pause or resume. *@
+                <button type="button" class="icon-button touch-pause" data-testid="touch-pause" disabled="@Round.IsGameOver"
+                        aria-label="@(Round.IsPaused ? "Fortsätt" : "Paus")" @onclick="OnPauseClick">
+                    <PauseIcon Resume="Round.IsPaused" />
+                </button>
+
+                @* Touch layout only: shows whether sound is on, and a tap turns it off or on. *@
                 <button type="button" class="icon-button sound-state" data-testid="sound-state" aria-pressed="@(_session.Muted ? "true" : "false")" @onclick="OnSoundClick">
                     <svg class="speaker" viewBox="0 0 7 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
                         <path fill="currentColor" d="@(_session.Muted ? SpeakerOff : SpeakerOn)" />
@@ -170,7 +177,13 @@
             </aside>
         </div>
 
-        <TouchControls Controller="_touch" OnChanged="OnTouch" />
+        @* 009 contracts/ui.md "Phone layout". *@
+        <GestureSurface Controller="_gestures" Clock="Now" Landing="MeasureCell" OnChanged="OnGesture" />
+    }
+
+    @if (_session.GuideOpen)
+    {
+        <GestureGuide OnClose="OnGuideCloseClick" />
     }
 
     @if (_session.HelpOpen)
@@ -193,7 +206,7 @@
     private readonly Stopwatch _stopwatch = new();
     private readonly CancellationTokenSource _cts = new();
     private ElementReference _gameElement;
-    private TouchController _touch = null!;
+    private GestureController _gestures = null!;
     private PeriodicTimer? _timer;
     private Task? _loop;
     private TimeSpan _lastTick;
@@ -247,7 +260,7 @@
 
     protected override void OnInitialized()
     {
-        _touch = new TouchController(_session);
+        _gestures = new GestureController(_session);
         Fullscreen.Changed += OnFullscreenChanged;
     }
 
@@ -265,6 +278,7 @@
         _loop = RunLoopAsync(_timer, _cts.Token);
         _ = LoadAudioAsync();
         _ = LoadFullscreenAsync();
+        _ = PhoneScreen.InitAsync();
     }
 
     /// <summary>Asks the browser what the fullscreen button can do, without holding up the game.</summary>
@@ -281,7 +295,7 @@
     private void OnFullscreenChanged()
     {
         Round.ReleaseAllInput();
-        _touch.ReleaseAll();
+        _gestures.ReleaseAll();
         StateHasChanged();
     }
 
@@ -303,7 +317,7 @@
     private void OpenHelp()
     {
         Round.ReleaseAllInput();
-        _touch.ReleaseAll();
+        _gestures.ReleaseAll();
         Play(_session.OpenHelp());
         ResetClock();
     }
@@ -311,6 +325,13 @@
     private void CloseHelp()
     {
         Play(_session.CloseHelp());
+        ResetClock();
+    }
+
+    private void CloseGuide()
+    {
+        PhoneScreen.RememberGuide();
+        Play(_session.CloseGuide());
         ResetClock();
     }
 
@@ -363,7 +384,7 @@
                 {
                     // Tab was hidden or the page stalled: pause instead of skipping ahead. A lift may have
                     // gone unreported meanwhile, so let go of every touch (005 research.md R3).
-                    if (_touch.ReleaseAll().Changed)
+                    if (_gestures.ReleaseAll().Changed)
                     {
                         StateHasChanged();
                     }
@@ -390,7 +411,15 @@
 
     private void Start()
     {
+        var fromTitle = _session.Screen == Screen.Title;
         Play(_session.Start());
+
+        // 009 contracts/ui.md "Guide panel": before the first game on a phone.
+        if (fromTitle && _session.Screen == Screen.Game && PhoneScreen.ShouldShowGuide())
+        {
+            Play(_session.OpenGuide());
+        }
+
         ResetClock();
     }
 
@@ -418,6 +447,21 @@
         }
 
         var fullscreenKey = FullscreenKey.IsToggle(e.Key, e.Repeat, e.CtrlKey, e.AltKey, e.MetaKey);
+
+        // 009 contracts/ui.md "Guide panel": the same for the gesture panel's keys.
+        if (_session.GuideOpen)
+        {
+            if (e.Key is "Enter" or "Escape")
+            {
+                CloseGuide();
+            }
+            else if (e.Key is "m" or "M")
+            {
+                ToggleMute();
+            }
+
+            return;
+        }
 
         // 008 contracts/ui.md "Keys": behind the help panel only closing it and the sound answer.
         if (_session.HelpOpen)
@@ -501,12 +545,17 @@
 
     private void OnFocusOut(FocusEventArgs e) => Round.ReleaseAllInput();
 
-    /// <summary>A touch changed something (005 contracts/ui.md). The page renders after this returns.</summary>
-    private void OnTouch(TouchUpdate update)
+    private TimeSpan Now() => _stopwatch.Elapsed;
+
+    /// <summary>The cell's size follows rotation, fullscreen and the browser's toolbars (009 research.md R3).</summary>
+    private void MeasureCell() => _gestures.CellWidth = PhoneScreen.ReadScreen().CellWidth;
+
+    /// <summary>A gesture changed something. The page renders after this returns.</summary>
+    private void OnGesture(GestureUpdate update)
     {
         Play(update.Commands);
 
-        // Pause, resume or a new game: as for the keys, time before it must not count.
+        // Resume or a new game: as for the keys, time before it must not count.
         if (update.Commands.Any(c => c is not AudioCommand.SetMuted))
         {
             ResetClock();
@@ -523,6 +572,12 @@
     private async Task OnFullscreenClick()
     {
         PressFullscreen(); // before any await, while the browser still sees the click
+        await _gameElement.FocusAsync();
+    }
+
+    private async Task OnGuideCloseClick()
+    {
+        CloseGuide();
         await _gameElement.FocusAsync();
     }
 

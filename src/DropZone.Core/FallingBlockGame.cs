@@ -86,6 +86,9 @@ public sealed class FallingBlockGame
     /// <summary>Contracts C34, C35: the shape that appears after the current one; <c>null</c> at game over.</summary>
     public ShapeKind? NextShape { get; private set; }
 
+    /// <summary>Contract C62: rises by one for every block that appears, and is never reset.</summary>
+    public int BlockNumber { get; private set; }
+
     public GameStatus Status { get; private set; }
 
     public bool IsGameOver => Status == GameStatus.GameOver;
@@ -210,6 +213,10 @@ public sealed class FallingBlockGame
         _untilRepeat = HorizontalRepeatDelay;
         return TryMove(direction);
     }
+
+    /// <summary>Contract C62: moves one column without holding the direction (a dragging finger).</summary>
+    /// <returns><c>true</c> if the block moved.</returns>
+    public bool Move(HorizontalDirection direction) => Status == GameStatus.Running && TryMove(direction);
 
     public void ReleaseHorizontal(HorizontalDirection direction)
     {
@@ -411,6 +418,7 @@ public sealed class FallingBlockGame
         }
 
         Current = piece;
+        BlockNumber++;
         NextShape = _drawShape();
     }
 }

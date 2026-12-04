@@ -11,13 +11,22 @@ public sealed class GameSession
     public static readonly TimeSpan SplashDuration = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan TitleFadeDuration = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long after game over a tap cannot yet start a new game (feature 009).</summary>
+    public static readonly TimeSpan RestartLock = TimeSpan.FromSeconds(1);
+
     private static readonly TimeSpan IntroDuration = SplashDuration + TitleFadeDuration;
 
     private readonly SoundDirector _sound = new();
     private bool _wasGameOver;
 
+    /// <summary>Time since the game ended, at most <see cref="RestartLock"/>.</summary>
+    private TimeSpan _sinceOver;
+
     /// <summary>The help panel paused a running game, so closing it must resume.</summary>
     private bool _pausedByHelp;
+
+    /// <summary>The gesture panel paused a running game, so closing it must resume.</summary>
+    private bool _pausedByGuide;
 
     /// <summary>Time spent on the splash and title fade, at most <see cref="IntroDuration"/>.</summary>
     private TimeSpan _intro;
@@ -33,13 +42,16 @@ public sealed class GameSession
 
     public bool Muted => _sound.Muted;
 
+    /// <summary>Contract C61: the game has been over long enough for a tap to start a new one.</summary>
+    public bool CanTapRestart => Screen == Screen.Game && Game.IsGameOver && _sinceOver >= RestartLock;
+
     /// <summary>The home screen help panel is shown (feature 008, research.md R4).</summary>
     public bool HelpOpen { get; private set; }
 
     /// <summary>Contract C51–C52: shows the panel, pausing a running game. Not on the splash.</summary>
     public IReadOnlyList<AudioCommand> OpenHelp()
     {
-        if (HelpOpen || Screen == Screen.Splash)
+        if (HelpOpen || GuideOpen || Screen == Screen.Splash)
         {
             return [];
         }
@@ -63,6 +75,40 @@ public sealed class GameSession
         _pausedByHelp = false;
         return commands;
     }
+
+    /// <summary>The panel explaining the gestures is shown (feature 009, research.md R7).</summary>
+    public bool GuideOpen { get; private set; }
+
+    /// <summary>Contract C64: shows the gesture panel over the game, pausing it if it runs.</summary>
+    public IReadOnlyList<AudioCommand> OpenGuide()
+    {
+        if (GuideOpen || HelpOpen || Screen != Screen.Game)
+        {
+            return [];
+        }
+
+        var commands = TogglePauseIf(Game.Status == GameStatus.Running);
+        _pausedByGuide = commands.Count > 0;
+        GuideOpen = true;
+        return commands;
+    }
+
+    /// <summary>Contract C64: hides the panel, resuming only a game the panel paused.</summary>
+    public IReadOnlyList<AudioCommand> CloseGuide()
+    {
+        if (!GuideOpen)
+        {
+            return [];
+        }
+
+        GuideOpen = false;
+        var commands = TogglePauseIf(_pausedByGuide);
+        _pausedByGuide = false;
+        return commands;
+    }
+
+    /// <summary>A panel covers the screen, so nothing behind it acts.</summary>
+    public bool PanelOpen => HelpOpen || GuideOpen;
 
     private IReadOnlyList<AudioCommand> TogglePauseIf(bool condition) => condition ? TogglePause() : [];
 
@@ -95,7 +141,7 @@ public sealed class GameSession
     /// <summary>Contract C26: from a ready title, begins a new game and its music.</summary>
     public IReadOnlyList<AudioCommand> Start()
     {
-        if (HelpOpen || Screen != Screen.Title || !TitleReady)
+        if (PanelOpen || Screen != Screen.Title || !TitleReady)
         {
             return [];
         }
@@ -108,7 +154,20 @@ public sealed class GameSession
     /// <summary>Contract C28: moves the game forward and reports the sound that follows.</summary>
     public SessionUpdate Advance(TimeSpan elapsed)
     {
-        if (Screen != Screen.Game || !Game.Advance(elapsed))
+        if (Screen != Screen.Game)
+        {
+            return new SessionUpdate(false, []);
+        }
+
+        var wasOver = Game.IsGameOver;
+        var changed = Game.Advance(elapsed); // refuses negative time before it is counted below
+        if (wasOver)
+        {
+            var left = RestartLock - _sinceOver;
+            _sinceOver += elapsed < left ? elapsed : left;
+        }
+
+        if (!changed)
         {
             return new SessionUpdate(false, []);
         }
@@ -126,7 +185,7 @@ public sealed class GameSession
 
     public IReadOnlyList<AudioCommand> Restart()
     {
-        if (HelpOpen || Screen != Screen.Game)
+        if (PanelOpen || Screen != Screen.Game)
         {
             return [];
         }
@@ -138,7 +197,7 @@ public sealed class GameSession
     /// <summary>Contract C27: pauses a running game or resumes a paused one; nothing at game over.</summary>
     public IReadOnlyList<AudioCommand> TogglePause()
     {
-        if (HelpOpen || Screen != Screen.Game)
+        if (PanelOpen || Screen != Screen.Game)
         {
             return [];
         }
@@ -153,12 +212,6 @@ public sealed class GameSession
 
     public IReadOnlyList<AudioCommand> ToggleMute() => _sound.ToggleMute();
 
-    /// <summary>
-    /// Contract C33: the touch controller's START. Pauses or resumes, and begins a new game when this one is
-    /// over; nothing outside the game screen.
-    /// </summary>
-    public IReadOnlyList<AudioCommand> PressStart() => Game.IsGameOver ? Restart() : TogglePause();
-
     /// <summary>The commands that bring a freshly loaded audio player up to date.</summary>
     public IReadOnlyList<AudioCommand> ReplaySound() => _sound.Replay();
 
@@ -166,6 +219,7 @@ public sealed class GameSession
     {
         Game.Restart(); // also drops lock events not yet played
         _wasGameOver = false;
+        _sinceOver = TimeSpan.Zero;
     }
 }
 

@@ -1,0 +1,72 @@
+/* Gesture panel (feature 009, contracts/ui.md), in the style of the home screen help. Colors only from
+   css/palette.css (003 contract C22). Only shown on phones, so the sizes are fixed and fit 360 wide. */
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+        max(8px, env(safe-area-inset-top, 0px))
+        max(8px, env(safe-area-inset-right, 0px))
+        max(8px, env(safe-area-inset-bottom, 0px))
+        max(8px, env(safe-area-inset-left, 0px));
+    background: var(--c-ink);
+    color: var(--c-paper);
+    --font-px: 2px;
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 24px 16px;
+    background: var(--c-board);
+    box-shadow:
+        inset 0 0 0 2px var(--c-ink),
+        inset 4px 4px 0 0 var(--c-stone),
+        inset -4px -4px 0 0 var(--c-grid);
+}
+
+.heading,
+.step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    line-height: 0;
+}
+
+.heading {
+    --font-px: 3px;
+    color: var(--c-amber);
+}
+
+.close {
+    --font-px: 3px;
+    font: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 160px;
+    min-height: 48px;
+    border: 0;
+    border-radius: 0;
+    background: var(--c-amber);
+    color: var(--c-ink);
+    cursor: pointer;
+    box-shadow:
+        inset 0 0 0 2px var(--c-ink),
+        inset 4px 4px 0 0 var(--c-paper),
+        inset -4px -4px 0 0 var(--c-ember);
+}
+
+    .close:focus-visible {
+        outline: 2px solid var(--c-paper);
+        outline-offset: 2px;
+    }

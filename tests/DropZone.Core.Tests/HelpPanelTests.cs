@@ -147,7 +147,6 @@ public class HelpPanelTests
         var before = Snapshot(session.Game);
 
         Assert.Empty(session.TogglePause());
-        Assert.Empty(session.PressStart());
         Assert.Empty(session.Restart());
         Assert.Equal(before, Snapshot(session.Game));
         Assert.True(session.Game.IsPaused);
@@ -173,7 +172,6 @@ public class HelpPanelTests
         var session = AtGameOver();
         session.OpenHelp();
 
-        Assert.Empty(session.PressStart());
         Assert.Empty(session.Restart());
         Assert.True(session.Game.IsGameOver);
     }

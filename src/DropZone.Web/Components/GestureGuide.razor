@@ -1,0 +1,19 @@
+@* Shown before the first game on a phone (feature 009, contracts/ui.md "Guide panel"). It covers the whole
+   screen, and a click anywhere on it closes it, so the finger's lift cannot reach the game behind. *@
+
+<div class="backdrop" data-testid="gesture-guide" role="dialog" aria-modal="true" aria-labelledby="gesture-guide-title" @onclick="OnClose">
+    <div class="panel">
+        <h2 class="heading" id="gesture-guide-title"><PixelText Text="Så spelar du" /></h2>
+
+        <p class="step"><PixelText Text="Tryck: rotera" /></p>
+        <p class="step"><PixelText Text="Dra i sidled: flytta" /></p>
+        <p class="step"><PixelText Text="Dra nedåt: snabbare" /></p>
+
+        <button type="button" class="close" data-testid="gesture-guide-close"><PixelText Text="Spela" /></button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EventCallback OnClose { get; set; }
+}

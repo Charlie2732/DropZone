@@ -1,0 +1,14 @@
+/* The gestures' layer (feature 009, research.md R1): only on a phone held upright. The buttons lie above it. */
+.gestures {
+    display: none;
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+    .gestures {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        touch-action: none;
+    }
+}

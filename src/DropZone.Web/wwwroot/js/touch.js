@@ -1,8 +1,9 @@
 // DropZone zoom and scroll guard for touch screens (specs/005-mobile/research.md R5, owner-approved).
 // CSS asks the browser not to zoom or scroll; iOS Safari does not always listen. This module cancels the
-// browser's own gestures. It holds no game rules, exports nothing, and does nothing unless the main
-// pointer is touch. Pointer events, which the controller uses, still arrive. iOS system gestures from the
-// screen edges cannot be blocked by a page.
+// browser's own gestures. It holds no game rules, and the guard does nothing unless the main pointer is
+// touch. Pointer events, which the game's gestures use, still arrive. iOS system gestures from the screen
+// edges cannot be blocked by a page. For the gestures it also answers what the screen is like (feature 009,
+// research.md R3, owner-approved).
 
 const touchScreen = window.matchMedia("(pointer: coarse)");
 const DOUBLE_TAP_MS = 300;
@@ -48,3 +49,32 @@ guard("touchend", event => {
 });
 
 guard("dblclick", cancel);
+
+/** Whether the phone layout is shown, and how wide a play area cell is now (0 without a play area). */
+export function readScreen() {
+    const cell = document.querySelector('[data-testid="cell"]');
+    return {
+        phone: window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches,
+        cellWidth: cell ? cell.getBoundingClientRect().width : 0,
+    };
+}
+
+// The one thing DropZone stores on the device: that the gesture panel has been closed (009 data-model.md).
+const GUIDE_SEEN = "dropzone.gestures-seen";
+
+/** False also when the browser will not say, for example in some private windows. */
+export function guideSeen() {
+    try {
+        return window.localStorage.getItem(GUIDE_SEEN) === "1";
+    } catch {
+        return false;
+    }
+}
+
+export function rememberGuide() {
+    try {
+        window.localStorage.setItem(GUIDE_SEEN, "1");
+    } catch {
+        // The panel is then shown again on the next visit.
+    }
+}

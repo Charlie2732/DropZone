@@ -298,6 +298,7 @@
 
 .speaker,
 .icon-button ::deep .expand,
+.icon-button ::deep .pause-icon,
 .fullscreen ::deep .expand {
     width: calc(var(--font-px) * 7);
     height: calc(var(--font-px) * 7);
@@ -317,6 +318,7 @@
     right: max(calc(var(--px) * 2), env(safe-area-inset-right, 0px));
 }
 
+.touch-pause,
 .touch-fullscreen {
     display: none;
 }
@@ -489,29 +491,29 @@ kbd {
     }
 }
 
-/* A phone held upright: status row, play area, controller (contracts/ui.md, research.md R4). */
+/* A phone held upright: status row and play area (feature 005, and 009 research.md R5). */
 @media (pointer: coarse) and (orientation: portrait) {
     .game {
         /* One device pixel. A cell is a whole number of 8 × 8 art pixels of device pixels. */
         --dot: 1px;
         --status-row: 32px;
-        /* The framed boxes in the row, the next block and its two buttons, are this high, and the buttons'
+        /* The framed boxes in the row, the next block and the buttons, are this high, and the buttons'
            icons are drawn with this many pixels per art pixel. */
         --row-box: 20px;
         --row-icon: 2px;
-        /* The same height as the controller's in Components/TouchControls.razor.css. */
-        --controller: min(25dvh, calc(140px + env(safe-area-inset-bottom, 0px)));
         --gap: 4px;
         /* 11 columns + 2 frame cells wide; 21 rows + 2 frame cells high in what the rest leaves. */
         --cell: max(8px, round(down,
             min(100dvw / 13,
-                (100dvh - env(safe-area-inset-top, 0px) - var(--status-row) - var(--controller) - var(--gap) * 2) / 23),
+                (100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--status-row) - var(--gap) * 2) / 23),
             var(--dot) * 8));
         --font-px: calc(var(--dot) * 2);
         height: 100dvh;
         justify-content: flex-start;
         gap: 0;
-        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+        padding:
+            env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+            env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     }
 
     /* The game screen: no heading, and the side panel becomes a row above the play area. */
@@ -582,8 +584,9 @@ kbd {
         display: none;
     }
 
-    /* The status row's two buttons, sound and fullscreen (008 research.md R5): in the row, as high as the
-       next block box, with a thin bevel that fits that height. */
+    /* The status row's buttons, pause, sound and fullscreen (008 research.md R5, 009 R6): in the row, as high
+       as the next block box, with a thin bevel that fits that height. */
+    .touch-pause,
     .sound-state,
     .touch-fullscreen {
         --font-px: var(--row-icon);
@@ -593,7 +596,7 @@ kbd {
         height: var(--row-box);
         padding: 0;
         position: relative;
-        z-index: 1;
+        z-index: 2; /* above the gestures' layer (009) */
         box-shadow:
             inset 0 0 0 2px var(--c-grid),
             inset 4px 4px 0 0 var(--c-stone);
@@ -601,6 +604,7 @@ kbd {
 
     /* The touch target stays 44 × 44: an unseen area from just above the row to just below it. Below the
        row there is only the gap and the frame, where nothing else can be touched. */
+    .touch-pause::after,
     .sound-state::after,
     .touch-fullscreen::after {
         content: "";
@@ -612,17 +616,26 @@ kbd {
     }
 
     /* A touch leaves :hover behind, which would look like a button still held. */
+    .touch-pause:hover,
     .sound-state:hover,
     .touch-fullscreen:hover {
         background: var(--c-grid);
     }
 
-    .sound-state {
+    .touch-pause {
         order: 2;
     }
 
-    .touch-fullscreen {
+    .touch-pause:disabled {
+        color: var(--c-stone);
+    }
+
+    .sound-state {
         order: 3;
+    }
+
+    .touch-fullscreen {
+        order: 4;
     }
 
     /* Game over: a panel over the middle of the play area, which lies below the status row. */
