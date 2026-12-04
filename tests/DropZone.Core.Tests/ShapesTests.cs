@@ -174,4 +174,34 @@ public class ShapesTests
 
         return seen.Count == set.Count;
     }
+
+    [Theory]
+    [MemberData(nameof(AllKinds))]
+    public void C38_the_preview_is_rotation_0_moved_to_the_top_left(ShapeKind kind)
+    {
+        var spawn = Shapes.Cells(kind, 0);
+        var left = spawn.Min(c => c.Column);
+        var top = spawn.Min(c => c.Row);
+
+        var preview = Shapes.Preview(kind);
+
+        Assert.Equal(4, preview.Cells.Distinct().Count());
+        Assert.Equal(
+            spawn.Select(c => new GridPosition(c.Column - left, c.Row - top)).OrderBy(c => (c.Row, c.Column)),
+            preview.Cells.OrderBy(c => (c.Row, c.Column)));
+        Assert.Equal(0, preview.Cells.Min(c => c.Column));
+        Assert.Equal(0, preview.Cells.Min(c => c.Row));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllKinds))]
+    public void C38_the_preview_size_is_the_used_extent_and_fits_4_by_2(ShapeKind kind)
+    {
+        var preview = Shapes.Preview(kind);
+
+        Assert.Equal(preview.Cells.Max(c => c.Column) + 1, preview.Width);
+        Assert.Equal(preview.Cells.Max(c => c.Row) + 1, preview.Height);
+        Assert.InRange(preview.Width, 2, 4);
+        Assert.InRange(preview.Height, 1, 2);
+    }
 }

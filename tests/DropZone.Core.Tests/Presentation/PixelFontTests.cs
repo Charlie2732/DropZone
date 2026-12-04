@@ -26,6 +26,7 @@ public class PixelFontTests
         "Paus",
         "Fortsätt",
         "PAUS",
+        "Nästa",
         "P paus",
         "DUTCH GAME",
         "STUDIOS",

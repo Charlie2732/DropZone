@@ -69,6 +69,14 @@
 .shape-left-step { --shape: var(--c-pink); --lo: var(--c-ember); }
 .shape-right-step { --shape: var(--c-blue); --lo: var(--c-dusk); }
 
+/* Shadow of the falling block (feature 006, research.md R3): a thin, half see-through outline in the
+   shape's color, inside the cell. No fill, ink edge or bevel, so it is not taken for a block. */
+.ghost {
+    outline: var(--px) solid var(--shape);
+    outline-offset: calc(var(--px) * -2);
+    opacity: 0.5;
+}
+
 .hud {
     display: flex;
     flex-direction: column;
@@ -77,6 +85,7 @@
 }
 
 /* Square panels with a 1-pixel bevel. */
+.next,
 .stat,
 .status,
 .hint {
@@ -87,6 +96,37 @@
         inset 0 0 0 var(--px) var(--c-ink),
         inset calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--c-grid),
         inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--c-ink);
+}
+
+/* Next block (feature 006, research.md R4): a box of 4 × 2 cells, the shape centered in it. */
+.next {
+    --next-cell: var(--cell);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--px) * 3);
+}
+
+.next-label {
+    align-self: flex-start;
+    color: var(--c-mist);
+    line-height: 0;
+}
+
+.next-box {
+    /* The blocks' bevel follows their size. */
+    --px: calc(var(--next-cell) / 8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--next-cell) * 4);
+    height: calc(var(--next-cell) * 2);
+}
+
+.next-shape {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), var(--next-cell));
+    grid-template-rows: repeat(var(--rows), var(--next-cell));
 }
 
 .stat {
@@ -334,6 +374,8 @@ kbd {
 
     .board {
         position: relative;
+        /* The status row gets the whole screen width, not just the play area's (006). */
+        align-self: stretch;
         flex: 1;
         min-height: 0;
         flex-direction: column;
@@ -347,20 +389,35 @@ kbd {
         align-self: stretch;
         flex-direction: row;
         align-items: center;
-        justify-content: space-between;
+        justify-content: space-evenly;
         gap: 2px;
         height: var(--status-row);
         min-width: 0;
         padding: 0 4px;
     }
 
-    /* One row leaves no room for panels around each value. */
+    /* One row leaves no room for panels around each value; each value sits under its label (006 R5). */
     .stat {
         --font-px: calc(var(--dot) * 2);
-        gap: 4px;
-        padding: 6px 4px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        padding: 0;
+        line-height: 0;
         background: none;
         box-shadow: none;
+    }
+
+    /* Next block: after the level, before the speaker; the box alone, in a thin frame (006 contracts/ui.md). */
+    .next {
+        --next-cell: 8px;
+        order: 1;
+        padding: 2px 4px;
+        box-shadow: inset 0 0 0 2px var(--c-grid);
+    }
+
+    .next-label {
+        display: none;
     }
 
     /* Keep the grid lines from showing through the frame at fractional cell sizes. */
@@ -370,6 +427,7 @@ kbd {
 
     .sound-state {
         --font-px: calc(var(--dot) * 4);
+        order: 2;
         display: flex;
         color: var(--c-paper);
     }
@@ -445,6 +503,11 @@ kbd {
         --font-px: 1.5px;
     }
 
+    /* Whole art pixels of device pixels: 3 per art pixel here, 4 at 3× (006 research.md R5). */
+    .next {
+        --next-cell: 12px;
+    }
+
     .sound-state {
         --font-px: 3px;
     }
@@ -458,5 +521,9 @@ kbd {
 
     .stat {
         --font-px: calc(5px / 3);
+    }
+
+    .next {
+        --next-cell: calc(32px / 3);
     }
 }

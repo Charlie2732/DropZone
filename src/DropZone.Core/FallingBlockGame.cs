@@ -10,7 +10,7 @@ public sealed class FallingBlockGame
     public static readonly TimeSpan HorizontalRepeatDelay = TimeSpan.FromMilliseconds(170);
     public static readonly TimeSpan HorizontalRepeatInterval = TimeSpan.FromMilliseconds(50);
 
-    private readonly Func<ShapeKind> _nextShape;
+    private readonly Func<ShapeKind> _drawShape;
 
     /// <summary>Locks since the last <see cref="TakeLockEvents"/> (contract C13, research.md R6).</summary>
     private readonly List<LockEvent> _lockEvents = [];
@@ -25,7 +25,7 @@ public sealed class FallingBlockGame
     {
         PlayArea = playArea ?? new PlayArea();
         Stack = new BlockStack(PlayArea);
-        _nextShape = nextShape ?? (() => Shapes.All[Random.Shared.Next(Shapes.All.Count)]);
+        _drawShape = nextShape ?? (() => Shapes.All[Random.Shared.Next(Shapes.All.Count)]);
         Restart();
     }
 
@@ -34,6 +34,30 @@ public sealed class FallingBlockGame
     public BlockStack Stack { get; }
 
     public FallingPiece? Current { get; private set; }
+
+    /// <summary>
+    /// Contract C36: where <see cref="Current"/> comes to rest if it falls straight down from here.
+    /// </summary>
+    public FallingPiece? Landing
+    {
+        get
+        {
+            if (Current is not { } piece)
+            {
+                return null;
+            }
+
+            while (Stack.Fits(piece.Moved(0, 1)))
+            {
+                piece = piece.Moved(0, 1);
+            }
+
+            return piece;
+        }
+    }
+
+    /// <summary>Contracts C34, C35: the shape that appears after the current one; <c>null</c> at game over.</summary>
+    public ShapeKind? NextShape { get; private set; }
 
     public GameStatus Status { get; private set; }
 
@@ -283,21 +307,26 @@ public sealed class FallingBlockGame
         Spawn();
     }
 
-    /// <summary>Contract C1 spawn, or C9 game over when a spawn cell is taken.</summary>
+    /// <summary>
+    /// Contract C1 spawn, or C9 game over when a spawn cell is taken. Takes the shape chosen ahead and
+    /// chooses the one after it, so shapes appear in the order they are drawn (006 research.md R1).
+    /// </summary>
     private void Spawn()
     {
-        var shape = _nextShape();
+        var shape = NextShape ?? _drawShape();
         var origin = new GridPosition((PlayArea.Columns - Shapes.BoxSize(shape)) / 2, 0);
         var piece = new FallingPiece(shape, 0, origin);
 
         if (!Stack.Fits(piece))
         {
             Current = null;
+            NextShape = null;
             Status = GameStatus.GameOver;
             ReleaseAllInput();
             return;
         }
 
         Current = piece;
+        NextShape = _drawShape();
     }
 }

@@ -39,12 +39,13 @@
                     @{
                         var falling = Round.Current is { } piece ? piece.Cells.ToHashSet() : [];
                         var fallingShape = Round.Current?.Shape;
+                        var landing = Round.Landing is { } rest ? rest.Cells.ToHashSet() : [];
                     }
                     @for (var row = 0; row < Round.PlayArea.Rows; row++)
                     {
                         @for (var col = 0; col < Round.PlayArea.Columns; col++)
                         {
-                            <div class="@CellClass(col, row, falling, fallingShape)" data-testid="cell" data-col="@col" data-row="@row"></div>
+                            <div class="@CellClass(col, row, falling, landing, fallingShape)" data-testid="cell" data-col="@col" data-row="@row"></div>
                         }
                     }
                 </div>
@@ -58,6 +59,25 @@
             </div>
 
             <aside class="hud">
+                @* 006 contracts/ui.md "Next panel". The box keeps its size when empty, at game over. *@
+                <div class="next" data-testid="next" role="group" aria-label="Nästa" data-touch-surface
+                     data-shape="@(Round.NextShape is { } coming ? ShapeClass(coming) : null)">
+                    <span class="next-label" aria-hidden="true"><PixelText Text="Nästa" /></span>
+                    <div class="next-box">
+                        @if (Round.NextShape is { } next)
+                        {
+                            var preview = Shapes.Preview(next);
+                            <div class="next-shape" style="--columns: @preview.Width; --rows: @preview.Height;">
+                                @foreach (var cell in preview.Cells)
+                                {
+                                    <div class="block @ShapeClass(next)" data-testid="next-cell"
+                                         style="grid-column: @(cell.Column + 1); grid-row: @(cell.Row + 1);"></div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+
                 <p class="stat" data-testid="score" data-touch-surface><PixelText Text="Poäng" Class="label" />@(" ")<PixelText Text="@Round.Score.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
                 <p class="stat" data-testid="rows" data-touch-surface><PixelText Text="Rader" Class="label" />@(" ")<PixelText Text="@Round.ClearedRows.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
                 <p class="stat" data-testid="level" data-touch-surface><PixelText Text="Nivå" Class="label" />@(" ")<PixelText Text="@Round.Level.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
@@ -123,14 +143,22 @@
 
     private FallingBlockGame Round => _session.Game;
 
-    private string CellClass(int col, int row, HashSet<GridPosition> falling, ShapeKind? fallingShape)
+    // 006 contracts/ui.md "Play area cells": falling, then landed, then the shadow where the block will land.
+    private string CellClass(
+        int col, int row, HashSet<GridPosition> falling, HashSet<GridPosition> landing, ShapeKind? fallingShape)
     {
-        if (fallingShape is { } shape && falling.Contains(new GridPosition(col, row)))
+        var position = new GridPosition(col, row);
+        if (fallingShape is { } shape && falling.Contains(position))
         {
             return $"cell block {ShapeClass(shape)} falling";
         }
 
-        return Round.Stack[col, row] is { } landed ? $"cell block {ShapeClass(landed)}" : "cell";
+        if (Round.Stack[col, row] is { } landed)
+        {
+            return $"cell block {ShapeClass(landed)}";
+        }
+
+        return fallingShape is { } shadow && landing.Contains(position) ? $"cell ghost {ShapeClass(shadow)}" : "cell";
     }
 
     private static string ShapeClass(ShapeKind kind) => kind switch

@@ -34,6 +34,16 @@ public static class Shapes
         return Rotations[kind][rotation];
     }
 
+    /// <summary>Contract C38: the shape as it appears, trimmed to the cells it uses.</summary>
+    public static ShapePreview Preview(ShapeKind kind)
+    {
+        var spawn = Cells(kind, 0);
+        var left = spawn.Min(c => c.Column);
+        var top = spawn.Min(c => c.Row);
+        var cells = spawn.Select(c => new GridPosition(c.Column - left, c.Row - top)).ToArray();
+        return new ShapePreview(cells.Max(c => c.Column) + 1, cells.Max(c => c.Row) + 1, cells);
+    }
+
     private static IReadOnlyList<GridPosition>[] BuildRotations(string[] layout)
     {
         var n = layout.Length;
