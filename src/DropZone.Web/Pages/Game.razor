@@ -2,6 +2,7 @@
 @using System.Diagnostics
 @using System.Globalization
 @using DropZone.Core.Audio
+@using DropZone.Core.Input
 @using DropZone.Web.Audio
 @implements IAsyncDisposable
 @inject AudioPlayer Audio
@@ -32,7 +33,7 @@
         <h1 class="title"><PixelText Text="DropZone" /></h1>
 
         <div class="board">
-            <div class="play-field">
+            <div class="play-field" data-touch-surface>
                 <div class="play-area" data-testid="play-area"
                      style="--columns: @Round.PlayArea.Columns; --rows: @Round.PlayArea.Rows;">
                     @{
@@ -57,14 +58,22 @@
             </div>
 
             <aside class="hud">
-                <p class="stat" data-testid="score"><PixelText Text="Poäng" Class="label" />@(" ")<PixelText Text="@Round.Score.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
-                <p class="stat" data-testid="rows"><PixelText Text="Rader" Class="label" />@(" ")<PixelText Text="@Round.ClearedRows.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
-                <p class="stat" data-testid="level"><PixelText Text="Nivå" Class="label" />@(" ")<PixelText Text="@Round.Level.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
+                <p class="stat" data-testid="score" data-touch-surface><PixelText Text="Poäng" Class="label" />@(" ")<PixelText Text="@Round.Score.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
+                <p class="stat" data-testid="rows" data-touch-surface><PixelText Text="Rader" Class="label" />@(" ")<PixelText Text="@Round.ClearedRows.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
+                <p class="stat" data-testid="level" data-touch-surface><PixelText Text="Nivå" Class="label" />@(" ")<PixelText Text="@Round.Level.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
 
-                <p class="status" data-testid="status" aria-live="polite">@if (Round.IsGameOver)
+                <p class="status" data-testid="status" aria-live="polite" data-touch-surface>@if (Round.IsGameOver)
                     {
-                        <PixelText Text="Spelet är slut!" />@(" ")<PixelText Text="@($"Slutpoäng: {Round.Score.ToString(CultureInfo.InvariantCulture)}")" />
+                        <PixelText Text="Spelet är slut!" />@(" ")<PixelText Text="@($"Slutpoäng: {Round.Score.ToString(CultureInfo.InvariantCulture)}")" />@(" ")<span class="touch-hint"><PixelText Text="START: ny omgång" /></span>
                     }</p>
+
+                @* Touch layout only (005 contracts/ui.md): the sound button is not shown there. *@
+                <div class="sound-state" data-testid="sound-state" data-touch-surface>
+                    <svg class="speaker" viewBox="0 0 7 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+                        <path fill="currentColor" d="@(_session.Muted ? SpeakerOff : SpeakerOn)" />
+                    </svg>
+                    <span class="sr-only">@(_session.Muted ? "Ljud: av" : "Ljud: på")</span>
+                </div>
 
                 <button type="button" class="pause" data-testid="pause" @onclick="OnPauseClick"><PixelText Text="@(Round.IsPaused ? "Fortsätt" : "Paus")" /></button>
 
@@ -88,6 +97,8 @@
                 </div>
             </aside>
         </div>
+
+        <TouchControls Controller="_touch" OnChanged="OnTouch" />
     }
 </div>
 
@@ -105,6 +116,7 @@
     private readonly Stopwatch _stopwatch = new();
     private readonly CancellationTokenSource _cts = new();
     private ElementReference _gameElement;
+    private TouchController _touch = null!;
     private PeriodicTimer? _timer;
     private Task? _loop;
     private TimeSpan _lastTick;
@@ -132,6 +144,8 @@
         ShapeKind.RightStep => "shape-right-step",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
+
+    protected override void OnInitialized() => _touch = new TouchController(_session);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -195,7 +209,14 @@
 
                 if (gap > MaxGap)
                 {
-                    continue; // tab was hidden or the page stalled: pause instead of skipping ahead
+                    // Tab was hidden or the page stalled: pause instead of skipping ahead. A lift may have
+                    // gone unreported meanwhile, so let go of every touch (005 research.md R3).
+                    if (_touch.ReleaseAll().Changed)
+                    {
+                        StateHasChanged();
+                    }
+
+                    continue;
                 }
 
                 var update = _session.Advance(gap);
@@ -304,6 +325,18 @@
     }
 
     private void OnFocusOut(FocusEventArgs e) => Round.ReleaseAllInput();
+
+    /// <summary>A touch changed something (005 contracts/ui.md). The page renders after this returns.</summary>
+    private void OnTouch(TouchUpdate update)
+    {
+        Play(update.Commands);
+
+        // Pause, resume or a new game: as for the keys, time before it must not count.
+        if (update.Commands.Any(c => c is not AudioCommand.SetMuted))
+        {
+            ResetClock();
+        }
+    }
 
     // Every button hands focus back to the container, so the keys keep working (research.md R5).
     private async Task OnStartClick()

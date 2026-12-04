@@ -117,6 +117,12 @@ public sealed class GameSession
 
     public IReadOnlyList<AudioCommand> ToggleMute() => _sound.ToggleMute();
 
+    /// <summary>
+    /// Contract C33: the touch controller's START. Pauses or resumes, and begins a new game when this one is
+    /// over; nothing outside the game screen.
+    /// </summary>
+    public IReadOnlyList<AudioCommand> PressStart() => Game.IsGameOver ? Restart() : TogglePause();
+
     /// <summary>The commands that bring a freshly loaded audio player up to date.</summary>
     public IReadOnlyList<AudioCommand> ReplaySound() => _sound.Replay();
 

@@ -29,6 +29,16 @@ palette colors.
 - Source: `src/DropZone.Web/wwwroot/img/frame.svg`.
 - License: same as the DropZone project.
 
+## Touch controller graphics
+
+Original work made for DropZone (feature 005): a directional pad drawn with CSS blocks, a round A button
+drawn on a 16 × 16 pixel grid as SVG, and small START and SELECT bars, all in DropZone's palette with its
+own pixel font. The layout follows the general idea of an 8-bit game controller; no console's logo,
+trademark or artwork is used or copied.
+
+- Source: `src/DropZone.Web/Components/TouchControls.razor` and `TouchControls.razor.css`.
+- License: same as the DropZone project.
+
 ## Music
 
 Original work made for DropZone (feature 003): "DropZone Theme", C minor, 160 BPM, 24 bars (36 s),

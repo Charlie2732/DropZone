@@ -280,4 +280,42 @@ public class GameSessionTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new GameSession().AdvanceIntro(Ms(-1)));
     }
+
+    [Fact]
+    public void C33_press_start_does_nothing_on_the_splash_or_title()
+    {
+        var splash = new GameSession(NewGame());
+        Assert.Empty(splash.PressStart());
+        Assert.Equal(Screen.Splash, splash.Screen);
+
+        var title = OnTitle();
+        Assert.Empty(title.PressStart());
+        Assert.Equal(Screen.Title, title.Screen);
+    }
+
+    [Fact]
+    public void C33_press_start_pauses_and_resumes()
+    {
+        var session = InGame();
+
+        Assert.Equal([new AudioCommand.PauseAudio()], session.PressStart());
+        Assert.True(session.Game.IsPaused);
+
+        Assert.Equal([new AudioCommand.ResumeAudio()], session.PressStart());
+        Assert.False(session.Game.IsPaused);
+    }
+
+    [Fact]
+    public void C33_press_start_at_game_over_begins_a_new_game()
+    {
+        var session = InGame();
+        PlayToGameOver(session);
+
+        var commands = session.PressStart();
+
+        Assert.Equal([StartMusic], commands);
+        Assert.False(session.Game.IsGameOver);
+        Assert.False(session.Game.IsPaused);
+        Assert.Equal(0, session.Game.Score);
+    }
 }

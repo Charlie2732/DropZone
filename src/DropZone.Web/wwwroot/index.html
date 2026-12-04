@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>DropZone</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
@@ -30,6 +30,8 @@
     <!-- Opening the audio device can block the page for up to a second in some browsers. Do it while the
          game is still downloading, not during play. The game imports the same module instance later. -->
     <script type="module">import("./js/audio.js").then(m => m.init()).catch(() => { });</script>
+    <!-- Stops iOS Safari from zooming or scrolling the game (specs/005-mobile/research.md R5). -->
+    <script type="module">import("./js/touch.js").catch(() => { });</script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>
 

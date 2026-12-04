@@ -30,6 +30,10 @@ public class PixelFontTests
         "DUTCH GAME",
         "STUDIOS",
         "presents",
+        "START",
+        "SELECT",
+        "A",
+        "START: ny omgång",
     ];
 
     private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ0123456789";

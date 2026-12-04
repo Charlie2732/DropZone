@@ -33,14 +33,17 @@ export function init() {
         gain.gain.value = 1;
         gain.connect(context.destination);
 
-        // Browsers keep the context suspended until a real user gesture (research.md R7).
+        // Browsers keep the context suspended until a real user gesture (003 research.md R7). For a touch,
+        // the gesture counts when the finger lifts, not when it lands; and a phone call can suspend the
+        // context again later. So keep listening, and resume whenever it is not running (005 research.md R6).
         const unlock = () => {
-            resumeUnlessPaused(context);
-            document.removeEventListener("pointerdown", unlock, true);
-            document.removeEventListener("keydown", unlock, true);
+            if (context.state !== "running" && !document.hidden) {
+                resumeUnlessPaused(context);
+            }
         };
-        document.addEventListener("pointerdown", unlock, true);
-        document.addEventListener("keydown", unlock, true);
+        for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) {
+            document.addEventListener(type, unlock, true);
+        }
 
         // Pause with the game while the tab is hidden.
         document.addEventListener("visibilitychange", () => {

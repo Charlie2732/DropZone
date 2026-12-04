@@ -290,3 +290,173 @@ kbd {
     margin: 0;
     color: var(--c-mist);
 }
+
+/* ---- Touch screens (feature 005) ------------------------------------------------------------------ */
+
+.sound-state,
+.touch-hint {
+    display: none;
+}
+
+/* Landscape on a touch screen keeps the desktop layout, clear of a notch at the side. */
+@media (pointer: coarse) {
+    .game {
+        padding-left: max(calc(var(--px) * 2), env(safe-area-inset-left, 0px));
+        padding-right: max(calc(var(--px) * 2), env(safe-area-inset-right, 0px));
+    }
+}
+
+/* A phone held upright: status row, play area, controller (contracts/ui.md, research.md R4). */
+@media (pointer: coarse) and (orientation: portrait) {
+    .game {
+        /* One device pixel. A cell is a whole number of 8 × 8 art pixels of device pixels. */
+        --dot: 1px;
+        --status-row: 32px;
+        /* The same height as the controller's in Components/TouchControls.razor.css. */
+        --controller: min(25dvh, calc(140px + env(safe-area-inset-bottom, 0px)));
+        --gap: 4px;
+        /* 11 columns + 2 frame cells wide; 21 rows + 2 frame cells high in what the rest leaves. */
+        --cell: max(8px, round(down,
+            min(100dvw / 13,
+                (100dvh - env(safe-area-inset-top, 0px) - var(--status-row) - var(--controller) - var(--gap) * 2) / 23),
+            var(--dot) * 8));
+        --font-px: calc(var(--dot) * 2);
+        height: 100dvh;
+        justify-content: flex-start;
+        gap: 0;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    }
+
+    /* The game screen: no heading, and the side panel becomes a row above the play area. */
+    .game > h1.title:not(.logo) {
+        display: none;
+    }
+
+    .board {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--gap);
+    }
+
+    .hud {
+        order: -1;
+        align-self: stretch;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2px;
+        height: var(--status-row);
+        min-width: 0;
+        padding: 0 4px;
+    }
+
+    /* One row leaves no room for panels around each value. */
+    .stat {
+        --font-px: calc(var(--dot) * 2);
+        gap: 4px;
+        padding: 6px 4px;
+        background: none;
+        box-shadow: none;
+    }
+
+    /* Keep the grid lines from showing through the frame at fractional cell sizes. */
+    .play-area {
+        background-clip: padding-box;
+    }
+
+    .sound-state {
+        --font-px: calc(var(--dot) * 4);
+        display: flex;
+        color: var(--c-paper);
+    }
+
+    .pause,
+    .restart,
+    .sound,
+    .hint {
+        display: none;
+    }
+
+    /* Game over: a panel over the middle of the play area, which lies below the status row. */
+    .status {
+        position: absolute;
+        top: calc(50% + var(--status-row) / 2);
+        left: 50%;
+        transform: translate(round(-50%, 1px), round(-50%, 1px));
+        align-items: center;
+        gap: 12px;
+        width: max-content;
+        padding: 16px 8px;
+        background: var(--c-ink);
+        box-shadow:
+            inset 0 0 0 2px var(--c-ink),
+            inset 4px 4px 0 0 var(--c-stone),
+            inset -4px -4px 0 0 var(--c-grid);
+    }
+
+        .status:empty {
+            display: none;
+        }
+
+    .touch-hint {
+        display: flex;
+        color: var(--c-paper);
+    }
+
+    /* Splash and title (research.md R7). */
+    .splash {
+        --cell: 16px;
+        margin: auto 0;
+    }
+
+    .title-screen {
+        --cell: 16px;
+    }
+
+    .logo {
+        --font-px: 6px;
+    }
+
+    .start {
+        --font-px: 3px;
+        min-height: 56px;
+        min-width: 160px;
+        align-items: center;
+    }
+
+    .copyright {
+        --font-px: 2px;
+        margin-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* High-density screens: smaller device pixels, so the play area can use more of the screen. */
+@media (pointer: coarse) and (orientation: portrait) and (min-resolution: 2dppx) {
+    .game {
+        --dot: 0.5px;
+        --font-px: 1.5px;
+    }
+
+    .stat {
+        --font-px: 1.5px;
+    }
+
+    .sound-state {
+        --font-px: 3px;
+    }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (min-resolution: 3dppx) {
+    .game {
+        --dot: calc(1px / 3);
+        --font-px: calc(5px / 3);
+    }
+
+    .stat {
+        --font-px: calc(5px / 3);
+    }
+}
