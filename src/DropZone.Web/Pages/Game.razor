@@ -4,31 +4,50 @@
 
 <PageTitle>DropZone</PageTitle>
 
-<div class="game" data-testid="game" tabindex="0" @ref="_gameElement" @onkeydown="OnKeyDown">
+<div class="game" data-testid="game" tabindex="0" @ref="_gameElement"
+     @onkeydown="OnKeyDown" @onkeyup="OnKeyUp" @onfocusout="OnFocusOut">
     <h1 class="title">DropZone</h1>
 
-    <div class="play-area" data-testid="play-area"
-         style="--columns: @_game.PlayArea.Columns; --rows: @_game.PlayArea.Rows;">
-        @for (var row = 0; row < _game.PlayArea.Rows; row++)
-        {
-            @for (var col = 0; col < _game.PlayArea.Columns; col++)
-            {
-                <div class="@CellClass(col, row)" data-testid="cell" data-col="@col" data-row="@row"></div>
+    <div class="board">
+        <div class="play-area" data-testid="play-area"
+             style="--columns: @_game.PlayArea.Columns; --rows: @_game.PlayArea.Rows;">
+            @{
+                var falling = _game.Current is { } piece ? piece.Cells.ToHashSet() : [];
+                var fallingShape = _game.Current?.Shape;
             }
-        }
+            @for (var row = 0; row < _game.PlayArea.Rows; row++)
+            {
+                @for (var col = 0; col < _game.PlayArea.Columns; col++)
+                {
+                    <div class="@CellClass(col, row, falling, fallingShape)" data-testid="cell" data-col="@col" data-row="@row"></div>
+                }
+            }
+        </div>
+
+        <aside class="hud">
+            <p class="stat" data-testid="score"><span>Poäng</span> <strong>@_game.Score</strong></p>
+            <p class="stat" data-testid="rows"><span>Rader</span> <strong>@_game.ClearedRows</strong></p>
+            <p class="stat" data-testid="level"><span>Nivå</span> <strong>@_game.Level</strong></p>
+
+            <p class="status" data-testid="status" aria-live="polite">
+                @(_game.IsGameOver ? $"Spelet är slut! Slutpoäng: {_game.Score}" : "")
+            </p>
+
+            <button type="button" class="restart" data-testid="restart" @onclick="OnRestartClick">Starta om</button>
+
+            <p class="hint" data-testid="hint">
+                <kbd>←</kbd> <kbd>→</kbd> flytta<br />
+                <kbd>↑</kbd> rotera<br />
+                <kbd>↓</kbd> snabbare<br />
+                <kbd>R</kbd> starta om
+            </p>
+        </aside>
     </div>
-
-    <p class="status" data-testid="status" aria-live="polite">
-        @(_game.IsLanded ? "Blocket har landat!" : "Blocket faller…")
-    </p>
-
-    <button type="button" class="restart" data-testid="restart" @onclick="OnRestartClick">Starta om</button>
-    <p class="hint">Tryck <kbd>R</kbd> för att starta om</p>
 </div>
 
 @code {
-    // research.md R4/R5: timer tick and the gap above which time is discarded (pause while hidden).
-    private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(50);
+    // research.md R9: driver tick, and the gap above which time is discarded (pause while hidden).
+    private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan MaxGap = TimeSpan.FromMilliseconds(250);
 
     private readonly FallingBlockGame _game = new();
@@ -39,15 +58,27 @@
     private Task? _loop;
     private TimeSpan _lastTick;
 
-    private string CellClass(int col, int row)
+    private string CellClass(int col, int row, HashSet<GridPosition> falling, ShapeKind? fallingShape)
     {
-        if (_game.BlockPosition != new GridPosition(col, row))
+        if (fallingShape is { } shape && falling.Contains(new GridPosition(col, row)))
         {
-            return "cell";
+            return $"cell block {ShapeClass(shape)} falling";
         }
 
-        return _game.IsLanded ? "cell block landed" : "cell block";
+        return _game.Stack[col, row] is { } landed ? $"cell block {ShapeClass(landed)}" : "cell";
     }
+
+    private static string ShapeClass(ShapeKind kind) => kind switch
+    {
+        ShapeKind.Line => "shape-line",
+        ShapeKind.Square => "shape-square",
+        ShapeKind.Tee => "shape-tee",
+        ShapeKind.LeftHook => "shape-left-hook",
+        ShapeKind.RightHook => "shape-right-hook",
+        ShapeKind.LeftStep => "shape-left-step",
+        ShapeKind.RightStep => "shape-right-step",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -75,7 +106,7 @@
 
                 if (gap > MaxGap)
                 {
-                    continue; // tab was hidden or the page stalled: pause instead of skipping cells
+                    continue; // tab was hidden or the page stalled: pause instead of skipping ahead
                 }
 
                 if (_game.Advance(gap))
@@ -96,19 +127,57 @@
         _lastTick = _stopwatch.Elapsed;
     }
 
+    // contracts/ui.md: key repeats are ignored; the core does hold-repeat itself.
+    // Returning without a state change still re-renders, which is harmless for a 231-cell grid.
     private void OnKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key is "r" or "R")
+        if (e.Repeat)
         {
-            Restart();
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case "ArrowLeft":
+                _game.PressHorizontal(HorizontalDirection.Left);
+                break;
+            case "ArrowRight":
+                _game.PressHorizontal(HorizontalDirection.Right);
+                break;
+            case "ArrowUp":
+                _game.Rotate();
+                break;
+            case "ArrowDown":
+                _game.SetSoftDrop(true);
+                break;
+            case "r" or "R":
+                Restart();
+                break;
         }
     }
+
+    private void OnKeyUp(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowLeft":
+                _game.ReleaseHorizontal(HorizontalDirection.Left);
+                break;
+            case "ArrowRight":
+                _game.ReleaseHorizontal(HorizontalDirection.Right);
+                break;
+            case "ArrowDown":
+                _game.SetSoftDrop(false);
+                break;
+        }
+    }
+
+    private void OnFocusOut(FocusEventArgs e) => _game.ReleaseAllInput();
 
     private async Task OnRestartClick()
     {
         Restart();
-        // Return focus to the container so Enter/Space cannot re-trigger the button (FR-010)
-        // and the R key keeps working.
+        // Return focus to the container so the arrow keys and R keep working.
         await _gameElement.FocusAsync();
     }
 

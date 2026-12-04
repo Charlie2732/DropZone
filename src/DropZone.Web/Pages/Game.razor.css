@@ -1,8 +1,9 @@
 .game {
-    --cell: min(6vh, 11vw);
+    /* research.md R10: cells sized so 21 rows + title always fit; the page never scrolls (FR-011). */
+    --cell: min(4vh, 7vw);
     --wall: #6b7394;
     --floor: #9aa3c7;
-    min-height: 100vh;
+    height: 100vh;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -11,6 +12,7 @@
     gap: 0.75rem;
     padding: 1rem;
     outline: none;
+    overflow: hidden;
 }
 
 .title {
@@ -19,6 +21,12 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: #f2a93b;
+}
+
+.board {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.25rem;
 }
 
 /* FR-001: grid with visible side walls and floor; top stays open */
@@ -41,21 +49,55 @@
 }
 
 .block {
-    margin: 2px;
-    border-radius: 6px;
-    background: linear-gradient(145deg, #ffc46b, #e0892a);
-    box-shadow: inset 0 -4px 0 #0003, inset 0 3px 0 #fff4;
+    margin: 1px;
+    border-radius: 4px;
+    background: var(--shape);
+    box-shadow: inset 0 -3px 0 #0004, inset 0 2px 0 #fff5;
 }
 
-/* FR-007: clearly different look once landed */
-.block.landed {
-    background: linear-gradient(145deg, #6be3c2, #2a9e80);
-    box-shadow: inset 0 -4px 0 #0003, inset 0 3px 0 #fff4, 0 0 14px #3bc4a0aa;
+/* research.md R11: DropZone's own palette (FR-003, FR-021) */
+.shape-line { --shape: #ff6f61; }
+.shape-square { --shape: #2ec4b6; }
+.shape-tee { --shape: #f2a93b; }
+.shape-left-hook { --shape: #b48ef0; }
+.shape-right-hook { --shape: #a8d65a; }
+.shape-left-step { --shape: #ff7eb6; }
+.shape-right-step { --shape: #5b8def; }
+
+.block.falling {
+    box-shadow: inset 0 -3px 0 #0004, inset 0 2px 0 #fff5, 0 0 8px var(--shape);
 }
+
+.hud {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 10rem;
+}
+
+.stat {
+    margin: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 6px;
+    background: #1c1f2b;
+}
+
+    .stat span {
+        color: #9aa3c7;
+    }
+
+    .stat strong {
+        font-variant-numeric: tabular-nums;
+    }
 
 .status {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #ff6f61;
     min-height: 1.5em;
 }
 
@@ -77,6 +119,7 @@
 .hint {
     margin: 0;
     font-size: 0.85rem;
+    line-height: 1.7;
     color: #9aa3c7;
 }
 
