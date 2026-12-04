@@ -1,0 +1,126 @@
+@page "/"
+@using System.Diagnostics
+@implements IAsyncDisposable
+
+<PageTitle>DropZone</PageTitle>
+
+<div class="game" data-testid="game" tabindex="0" @ref="_gameElement" @onkeydown="OnKeyDown">
+    <h1 class="title">DropZone</h1>
+
+    <div class="play-area" data-testid="play-area"
+         style="--columns: @_game.PlayArea.Columns; --rows: @_game.PlayArea.Rows;">
+        @for (var row = 0; row < _game.PlayArea.Rows; row++)
+        {
+            @for (var col = 0; col < _game.PlayArea.Columns; col++)
+            {
+                <div class="@CellClass(col, row)" data-testid="cell" data-col="@col" data-row="@row"></div>
+            }
+        }
+    </div>
+
+    <p class="status" data-testid="status" aria-live="polite">
+        @(_game.IsLanded ? "Blocket har landat!" : "Blocket faller…")
+    </p>
+
+    <button type="button" class="restart" data-testid="restart" @onclick="OnRestartClick">Starta om</button>
+    <p class="hint">Tryck <kbd>R</kbd> för att starta om</p>
+</div>
+
+@code {
+    // research.md R4/R5: timer tick and the gap above which time is discarded (pause while hidden).
+    private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan MaxGap = TimeSpan.FromMilliseconds(250);
+
+    private readonly FallingBlockGame _game = new();
+    private readonly Stopwatch _stopwatch = new();
+    private readonly CancellationTokenSource _cts = new();
+    private ElementReference _gameElement;
+    private PeriodicTimer? _timer;
+    private Task? _loop;
+    private TimeSpan _lastTick;
+
+    private string CellClass(int col, int row)
+    {
+        if (_game.BlockPosition != new GridPosition(col, row))
+        {
+            return "cell";
+        }
+
+        return _game.IsLanded ? "cell block landed" : "cell block";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await _gameElement.FocusAsync();
+        _stopwatch.Start();
+        _lastTick = _stopwatch.Elapsed;
+        _timer = new PeriodicTimer(TickInterval);
+        _loop = RunLoopAsync(_timer, _cts.Token);
+    }
+
+    private async Task RunLoopAsync(PeriodicTimer timer, CancellationToken token)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                var now = _stopwatch.Elapsed;
+                var gap = now - _lastTick;
+                _lastTick = now;
+
+                if (gap > MaxGap)
+                {
+                    continue; // tab was hidden or the page stalled: pause instead of skipping cells
+                }
+
+                if (_game.Advance(gap))
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // component disposed
+        }
+    }
+
+    private void Restart()
+    {
+        _game.Restart();
+        _lastTick = _stopwatch.Elapsed;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is "r" or "R")
+        {
+            Restart();
+        }
+    }
+
+    private async Task OnRestartClick()
+    {
+        Restart();
+        // Return focus to the container so Enter/Space cannot re-trigger the button (FR-010)
+        // and the R key keeps working.
+        await _gameElement.FocusAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        _timer?.Dispose();
+        if (_loop is not null)
+        {
+            await _loop;
+        }
+
+        _cts.Dispose();
+    }
+}

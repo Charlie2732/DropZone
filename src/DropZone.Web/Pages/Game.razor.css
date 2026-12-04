@@ -1,0 +1,88 @@
+.game {
+    --cell: min(6vh, 11vw);
+    --wall: #6b7394;
+    --floor: #9aa3c7;
+    min-height: 100vh;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    outline: none;
+}
+
+.title {
+    margin: 0;
+    font-size: 1.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #f2a93b;
+}
+
+/* FR-001: grid with visible side walls and floor; top stays open */
+.play-area {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), var(--cell));
+    grid-template-rows: repeat(var(--rows), var(--cell));
+    background:
+        linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+        linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+        #1c1f2b;
+    border-left: 6px solid var(--wall);
+    border-right: 6px solid var(--wall);
+    border-bottom: 8px solid var(--floor);
+    border-top: 2px dashed #ffffff22;
+}
+
+.cell {
+    box-sizing: border-box;
+}
+
+.block {
+    margin: 2px;
+    border-radius: 6px;
+    background: linear-gradient(145deg, #ffc46b, #e0892a);
+    box-shadow: inset 0 -4px 0 #0003, inset 0 3px 0 #fff4;
+}
+
+/* FR-007: clearly different look once landed */
+.block.landed {
+    background: linear-gradient(145deg, #6be3c2, #2a9e80);
+    box-shadow: inset 0 -4px 0 #0003, inset 0 3px 0 #fff4, 0 0 14px #3bc4a0aa;
+}
+
+.status {
+    margin: 0;
+    font-size: 1.15rem;
+    min-height: 1.5em;
+}
+
+.restart {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.5rem 1.4rem;
+    border: 0;
+    border-radius: 999px;
+    background: #f2a93b;
+    color: #14161f;
+    cursor: pointer;
+}
+
+    .restart:hover {
+        background: #ffc46b;
+    }
+
+.hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #9aa3c7;
+}
+
+kbd {
+    padding: 0 0.35em;
+    border: 1px solid #6b7394;
+    border-radius: 4px;
+    font-family: inherit;
+}
