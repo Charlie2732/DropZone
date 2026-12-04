@@ -10,10 +10,21 @@ public sealed class FallingBlockGame
     public static readonly TimeSpan HorizontalRepeatDelay = TimeSpan.FromMilliseconds(170);
     public static readonly TimeSpan HorizontalRepeatInterval = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>How long the game stands still while full rows blink (feature 007, contract C42).</summary>
+    public static readonly TimeSpan RowClearDelay = TimeSpan.FromMilliseconds(300);
+
     private readonly Func<ShapeKind> _drawShape;
+
+    /// <summary>The default shape source (007 contract C40); <c>null</c> when one was supplied.</summary>
+    private readonly ShapeBag? _bag;
 
     /// <summary>Locks since the last <see cref="TakeLockEvents"/> (contract C13, research.md R6).</summary>
     private readonly List<LockEvent> _lockEvents = [];
+
+    private readonly RowClearTimeline _effects = new();
+
+    /// <summary>Time spent in the current stop; meaningful only while <see cref="Clearing"/> is set.</summary>
+    private TimeSpan _sinceClear;
 
     /// <summary>Time accumulated toward the next fall step.</summary>
     private TimeSpan _sinceFall;
@@ -25,7 +36,13 @@ public sealed class FallingBlockGame
     {
         PlayArea = playArea ?? new PlayArea();
         Stack = new BlockStack(PlayArea);
-        _drawShape = nextShape ?? (() => Shapes.All[Random.Shared.Next(Shapes.All.Count)]);
+        if (nextShape is null)
+        {
+            _bag = new ShapeBag(Random.Shared);
+            nextShape = _bag.Draw;
+        }
+
+        _drawShape = nextShape;
         Restart();
     }
 
@@ -33,7 +50,17 @@ public sealed class FallingBlockGame
 
     public BlockStack Stack { get; }
 
+    /// <summary>The falling block; <c>null</c> at game over and while <see cref="Clearing"/>.</summary>
     public FallingPiece? Current { get; private set; }
+
+    /// <summary>
+    /// Contract C41: the full rows of the last lock, still in the stack, until <see cref="RowClearDelay"/> has
+    /// passed. <c>null</c> otherwise.
+    /// </summary>
+    public RowClear? Clearing { get; private set; }
+
+    /// <summary>Contract C45: the row-clear effects now showing, oldest first.</summary>
+    public IReadOnlyList<ActiveClear> Effects => _effects.Active;
 
     /// <summary>
     /// Contract C36: where <see cref="Current"/> comes to rest if it falls straight down from here.
@@ -89,11 +116,33 @@ public sealed class FallingBlockGame
             throw new ArgumentOutOfRangeException(nameof(elapsed), elapsed, "Elapsed time cannot be negative.");
         }
 
+        if (Status == GameStatus.Paused)
+        {
+            return false;
+        }
+
         var changed = false;
         var remaining = elapsed;
 
         while (Status == GameStatus.Running)
         {
+            if (Clearing is not null)
+            {
+                var left = RowClearDelay - _sinceClear;
+                var step = remaining < left ? remaining : left;
+                remaining -= step;
+                _sinceClear += step;
+                changed |= _effects.Advance(step);
+                if (_sinceClear < RowClearDelay)
+                {
+                    break;
+                }
+
+                FinishClear();
+                changed = true;
+                continue;
+            }
+
             var untilFall = CurrentFallInterval - _sinceFall;
             if (untilFall < TimeSpan.Zero)
             {
@@ -111,11 +160,13 @@ public sealed class FallingBlockGame
                     _untilRepeat -= remaining;
                 }
 
+                changed |= _effects.Advance(remaining);
                 break;
             }
 
             remaining -= next;
             _sinceFall += next;
+            changed |= _effects.Advance(next); // before a lock below, so a new effect starts at age 0
 
             if (repeatDue)
             {
@@ -134,10 +185,19 @@ public sealed class FallingBlockGame
             }
         }
 
+        // Effects finish also when the game has ended.
+        if (Status == GameStatus.GameOver)
+        {
+            changed |= _effects.Advance(remaining);
+        }
+
         return changed;
     }
 
-    /// <summary>Moves one column now and starts holding <paramref name="direction"/>.</summary>
+    /// <summary>
+    /// Moves one column now and starts holding <paramref name="direction"/>. While rows are clearing there is
+    /// no block: the direction is only held (contract C43).
+    /// </summary>
     /// <returns><c>true</c> if the block moved.</returns>
     public bool PressHorizontal(HorizontalDirection direction)
     {
@@ -234,10 +294,14 @@ public sealed class FallingBlockGame
         return events;
     }
 
-    /// <summary>Starts a new game.</summary>
+    /// <summary>Starts a new game, with a new round of shapes (007 contract C40).</summary>
     public void Restart()
     {
         _lockEvents.Clear();
+        Clearing = null;
+        _effects.Clear();
+        _bag?.Reset();
+        NextShape = null; // nothing chosen in the old game carries over
         Stack.Clear();
         Score = 0;
         ClearedRows = 0;
@@ -286,14 +350,15 @@ public sealed class FallingBlockGame
     }
 
     /// <summary>
-    /// Contract C7/C8: lock, clear full rows and score them, update level and speed,
-    /// turn soft drop off (held direction is kept), spawn the next block.
+    /// Contracts C7, C8, C41: lock, score full rows, update level and speed, turn soft drop off (held direction
+    /// is kept). Then the next block spawns, after a stop if there are full rows to remove.
     /// </summary>
     private void LockCurrent(FallingPiece piece)
     {
         Stack.Lock(piece);
 
-        var rows = Stack.ClearFullRows();
+        var full = Stack.FullRows();
+        var rows = full?.Rows.Count ?? 0;
         if (rows > 0)
         {
             Score += Scoring.PointsFor(rows);
@@ -304,6 +369,25 @@ public sealed class FallingBlockGame
 
         _lockEvents.Add(new LockEvent(rows));
         IsSoftDropping = false;
+
+        if (full is null)
+        {
+            Spawn();
+            return;
+        }
+
+        Current = null;
+        Clearing = full;
+        _sinceClear = TimeSpan.Zero;
+        _effects.Add(full);
+    }
+
+    /// <summary>Contract C42: the stop is over: remove the rows and bring the next block.</summary>
+    private void FinishClear()
+    {
+        Stack.ClearFullRows();
+        Clearing = null;
+        _sinceFall = TimeSpan.Zero;
         Spawn();
     }
 

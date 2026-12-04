@@ -318,4 +318,53 @@ public class GameSessionTests
         Assert.False(session.Game.IsPaused);
         Assert.Equal(0, session.Game.Score);
     }
+
+    /// <summary>A session one fall step before a lock that fills the bottom row (007).</summary>
+    private static GameSession AboutToClear()
+    {
+        var session = InGame(NewGame(ShapeKind.Square));
+        FillRow(session.Game.Stack, 20, 4, 5);
+        FallToRest(session.Game);
+        return session;
+    }
+
+    [Fact]
+    public void C41_the_row_clear_sound_comes_with_the_lock()
+    {
+        var session = AboutToClear();
+
+        var update = session.Advance(session.Game.StepInterval);
+
+        Assert.Equal([new AudioCommand.PlayEffect(SoundEffect.RowsCleared)], update.Commands);
+        Assert.Empty(session.Advance(FallingBlockGame.RowClearDelay).Commands);
+    }
+
+    [Fact]
+    public void C44_pause_sound_and_restart_work_during_the_stop()
+    {
+        var session = AboutToClear();
+        session.Advance(session.Game.StepInterval);
+
+        Assert.Equal([new AudioCommand.PauseAudio()], session.TogglePause());
+        Assert.True(session.Game.IsPaused);
+        Assert.Equal([new AudioCommand.SetMuted(true)], session.ToggleMute());
+        session.TogglePause();
+        Assert.NotNull(session.Game.Clearing);
+
+        Assert.Contains(StartMusic, session.Restart());
+        Assert.Null(session.Game.Clearing);
+    }
+
+    [Fact]
+    public void C42_game_over_after_the_stop_stops_the_music_without_another_effect()
+    {
+        var session = AboutToClear();
+        session.Game.Stack.Set(new GridPosition(5, 0), ShapeKind.Tee); // moves into a spawn cell
+        session.Advance(session.Game.StepInterval);
+
+        var update = session.Advance(FallingBlockGame.RowClearDelay);
+
+        Assert.True(session.Game.IsGameOver);
+        Assert.Equal([StopMusic], update.Commands);
+    }
 }

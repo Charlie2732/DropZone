@@ -1,0 +1,20 @@
+@* The particles of one row clear (feature 007, contracts/ui.md "Particle layer"). Rendered once: they move
+   because the parent changes the shared time --t, which CSS combines with each particle's start and speed. *@
+@using System.Globalization
+@using DropZone.Core.Presentation
+
+@foreach (var particle in RowClearAnimation.Particles(Clear))
+{
+    <div class="particle @ShapeStyle.Class(particle.Shape)" style="@Style(particle)"></div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RowClear Clear { get; set; } = null!;
+
+    protected override bool ShouldRender() => false; // the first render happens regardless
+
+    private static string Style(Particle p) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"--x: {p.X:0.###}; --y: {p.Y:0.###}; --vx: {p.VelocityX:0.###}; --vy: {p.VelocityY:0.###};");
+}

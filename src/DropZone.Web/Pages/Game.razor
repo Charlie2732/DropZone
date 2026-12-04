@@ -3,7 +3,9 @@
 @using System.Globalization
 @using DropZone.Core.Audio
 @using DropZone.Core.Input
+@using DropZone.Core.Presentation
 @using DropZone.Web.Audio
+@using DropZone.Web.Components
 @implements IAsyncDisposable
 @inject AudioPlayer Audio
 
@@ -33,9 +35,13 @@
         <h1 class="title"><PixelText Text="DropZone" /></h1>
 
         <div class="board">
-            <div class="play-field" data-touch-surface>
-                <div class="play-area" data-testid="play-area"
-                     style="--columns: @Round.PlayArea.Columns; --rows: @Round.PlayArea.Rows;">
+            @{
+                // 007 contracts/ui.md "Four rows".
+                var shake = Round.Effects.Select(RowClearAnimation.ShakeOffset).FirstOrDefault(offset => offset != 0);
+            }
+            <div class="play-field @(shake == 0 ? null : "shaking")" data-touch-surface
+                 style="@(shake == 0 ? null : FormattableString.Invariant($"--shake: {shake};"))">
+                <div class="play-area" data-testid="play-area" style="@PlayAreaStyle()">
                     @{
                         var falling = Round.Current is { } piece ? piece.Cells.ToHashSet() : [];
                         var fallingShape = Round.Current?.Shape;
@@ -49,6 +55,22 @@
                         }
                     }
                 </div>
+
+                @* 007 contracts/ui.md "Particle layer": one per row clear that has burst. *@
+                @foreach (var effect in Round.Effects)
+                {
+                    if (RowClearAnimation.BurstSeconds(effect) is { } seconds)
+                    {
+                        <div class="burst" @key="effect.Id" data-testid="burst" aria-hidden="true" style="@BurstStyle(effect, seconds)">
+                            <RowClearParticles Clear="effect.Clear" />
+                        </div>
+                    }
+                }
+
+                @if (Round.Effects.Any(RowClearAnimation.ShowsBoom))
+                {
+                    <div class="boom" data-testid="boom"><PixelText Text="BOOM!" /></div>
+                }
 
                 <div class="pause-announcer" aria-live="polite">
                     @if (Round.IsPaused)
@@ -148,6 +170,14 @@
         int col, int row, HashSet<GridPosition> falling, HashSet<GridPosition> landing, ShapeKind? fallingShape)
     {
         var position = new GridPosition(col, row);
+
+        // 007 contracts/ui.md "Play area cells": full rows waiting to go.
+        if (Round.Clearing is { } clear && clear.Rows.Contains(row) && Round.Stack[col, row] is { } full)
+        {
+            var flash = RowClearAnimation.IsLit(Round.Effects[^1]) ? " flash" : "";
+            return $"cell block {ShapeClass(full)} clearing{flash}";
+        }
+
         if (fallingShape is { } shape && falling.Contains(position))
         {
             return $"cell block {ShapeClass(shape)} falling";
@@ -161,17 +191,20 @@
         return fallingShape is { } shadow && landing.Contains(position) ? $"cell ghost {ShapeClass(shadow)}" : "cell";
     }
 
-    private static string ShapeClass(ShapeKind kind) => kind switch
+    private static string ShapeClass(ShapeKind kind) => ShapeStyle.Class(kind);
+
+    private string PlayAreaStyle()
     {
-        ShapeKind.Line => "shape-line",
-        ShapeKind.Square => "shape-square",
-        ShapeKind.Tee => "shape-tee",
-        ShapeKind.LeftHook => "shape-left-hook",
-        ShapeKind.RightHook => "shape-right-hook",
-        ShapeKind.LeftStep => "shape-left-step",
-        ShapeKind.RightStep => "shape-right-step",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
+        var style = FormattableString.Invariant($"--columns: {Round.PlayArea.Columns}; --rows: {Round.PlayArea.Rows};");
+
+        // The clear being waited out is always the newest effect.
+        return Round.Clearing is null
+            ? style
+            : style + FormattableString.Invariant($" --row-opacity: {RowClearAnimation.RowOpacity(Round.Effects[^1]):0.###};");
+    }
+
+    private static string BurstStyle(ActiveClear effect, double seconds) => FormattableString.Invariant(
+        $"--t: {seconds:0.###}; opacity: {RowClearAnimation.ParticleOpacity(effect):0.###};");
 
     protected override void OnInitialized() => _touch = new TouchController(_session);
 

@@ -26,6 +26,8 @@ public class RowClearingGameTests
         {
             game.Advance(Scoring.SoftDropInterval(game.StepInterval));
         }
+
+        FinishClear(game);
     }
 
     [Theory]

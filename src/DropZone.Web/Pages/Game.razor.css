@@ -61,13 +61,13 @@
 }
 
 /* data-model.md Palette: base / shadow per shape (hues kept from 002). */
-.shape-line { --shape: var(--c-coral); --lo: var(--c-ember); }
-.shape-square { --shape: var(--c-teal); --lo: var(--c-deep-teal); }
-.shape-tee { --shape: var(--c-amber); --lo: var(--c-ember); }
-.shape-left-hook { --shape: var(--c-violet); --lo: var(--c-dusk); }
-.shape-right-hook { --shape: var(--c-lime); --lo: var(--c-deep-teal); }
-.shape-left-step { --shape: var(--c-pink); --lo: var(--c-ember); }
-.shape-right-step { --shape: var(--c-blue); --lo: var(--c-dusk); }
+.shape-line, ::deep .shape-line { --shape: var(--c-coral); --lo: var(--c-ember); }
+.shape-square, ::deep .shape-square { --shape: var(--c-teal); --lo: var(--c-deep-teal); }
+.shape-tee, ::deep .shape-tee { --shape: var(--c-amber); --lo: var(--c-ember); }
+.shape-left-hook, ::deep .shape-left-hook { --shape: var(--c-violet); --lo: var(--c-dusk); }
+.shape-right-hook, ::deep .shape-right-hook { --shape: var(--c-lime); --lo: var(--c-deep-teal); }
+.shape-left-step, ::deep .shape-left-step { --shape: var(--c-pink); --lo: var(--c-ember); }
+.shape-right-step, ::deep .shape-right-step { --shape: var(--c-blue); --lo: var(--c-dusk); }
 
 /* Shadow of the falling block (feature 006, research.md R3): a thin, half see-through outline in the
    shape's color, inside the cell. No fill, ink edge or bevel, so it is not taken for a block. */
@@ -75,6 +75,57 @@
     outline: var(--px) solid var(--shape);
     outline-offset: calc(var(--px) * -2);
     opacity: 0.5;
+}
+
+/* Row clear (feature 007, contracts/ui.md). The full rows flash cream while the game stands still. */
+@media (prefers-reduced-motion: no-preference) {
+    .cell.block.flash {
+        --shape: var(--c-paper);
+        --lo: var(--c-mist);
+    }
+}
+
+/* The particles' layer: over cells and frame, never past them and never in the way of a finger. */
+.burst {
+    font-size: var(--cell); /* the particles measure in em */
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Four rows at once: the play area, frame and all, jolts sideways; everything around it stands still. */
+@media (prefers-reduced-motion: no-preference) {
+    .play-field.shaking {
+        transform: translateX(round(calc(var(--shake) * var(--cell)), 1px));
+    }
+}
+
+/* "BOOM!" over the middle of the play area: amber, with an ink edge of one art pixel all round. */
+.boom {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(round(-50%, 1px), round(-50%, 1px));
+    --font-px: calc(var(--px) * 2);
+    color: var(--c-amber);
+    pointer-events: none;
+    filter:
+        drop-shadow(var(--px) 0 0 var(--c-ink))
+        drop-shadow(calc(var(--px) * -1) 0 0 var(--c-ink))
+        drop-shadow(0 var(--px) 0 var(--c-ink))
+        drop-shadow(0 calc(var(--px) * -1) 0 var(--c-ink));
+}
+
+/* Reduced motion (research.md R7): no particles and no flashing, the full rows just fade away. */
+@media (prefers-reduced-motion: reduce) {
+    .burst {
+        display: none;
+    }
+
+    .cell.clearing {
+        opacity: var(--row-opacity);
+    }
 }
 
 .hud {

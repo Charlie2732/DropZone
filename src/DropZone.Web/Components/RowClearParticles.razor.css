@@ -1,0 +1,16 @@
+/* A square of 2 × 2 art pixels. Starts at (--x, --y) cells inside the frame and flies for --t seconds, pulled
+   down as it goes (data-model.md Particle). Positions snap to whole art pixels.
+   Measured in em: the layer sets 1em to one cell (Pages/Game.razor.css). Repeating var(--cell) here instead
+   made every step recalculate its long expression for each particle, at twice the cost. */
+.particle {
+    position: absolute;
+    top: 1em;
+    left: 1em;
+    width: 0.25em;
+    height: 0.25em;
+    margin: -0.125em 0 0 -0.125em;
+    background: var(--shape);
+    transform: translate(
+        round(calc((var(--x) + var(--vx) * var(--t)) * 1em), 0.125em),
+        round(calc((var(--y) + var(--vy) * var(--t) + 12 * var(--t) * var(--t)) * 1em), 0.125em));
+}

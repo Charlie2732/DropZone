@@ -155,6 +155,7 @@ public class LandingTests
         FillRow(game.Stack, 20, 3, 4, 5, 6);
 
         AdvanceUntilLock(game);
+        FinishClear(game);
 
         Assert.Equal(1, game.ClearedRows);
         Assert.Equal(20, Landing(game).Origin.Row);

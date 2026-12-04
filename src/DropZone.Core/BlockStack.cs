@@ -67,6 +67,20 @@ public sealed class BlockStack
         return removed;
     }
 
+    /// <summary>The full rows and their cells, top row first, or <c>null</c> if no row is full. Changes nothing.</summary>
+    public RowClear? FullRows()
+    {
+        int[] rows = [.. Enumerable.Range(0, _playArea.Rows).Where(IsRowFull)];
+        if (rows.Length == 0)
+        {
+            return null;
+        }
+
+        return new RowClear(rows, [.. from row in rows
+                                      from col in Enumerable.Range(0, _playArea.Columns)
+                                      select new ClearedCell(new GridPosition(col, row), _cells[col, row]!.Value)]);
+    }
+
     public void Clear() => Array.Clear(_cells);
 
     private bool IsRowFull(int row)

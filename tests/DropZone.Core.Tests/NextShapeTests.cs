@@ -123,9 +123,9 @@ public class NextShapeTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void C35_restarting_an_unfinished_game_starts_with_the_next_shape(bool paused)
+    public void C40_restarting_an_unfinished_game_draws_a_fresh_current_and_next(bool paused)
     {
-        var game = NewGame(ShapeKind.Line, ShapeKind.Square, ShapeKind.Tee);
+        var game = NewGame(ShapeKind.Line, ShapeKind.Square, ShapeKind.Tee, ShapeKind.LeftHook);
         if (paused)
         {
             game.Pause();
@@ -133,12 +133,12 @@ public class NextShapeTests
 
         game.Restart();
 
-        Assert.Equal(ShapeKind.Square, game.Current!.Value.Shape);
-        Assert.Equal(ShapeKind.Tee, game.NextShape);
+        Assert.Equal(ShapeKind.Tee, game.Current!.Value.Shape);
+        Assert.Equal(ShapeKind.LeftHook, game.NextShape);
     }
 
     [Fact]
-    public void C35_restarting_after_game_over_draws_a_current_and_a_next_shape()
+    public void C40_restarting_after_game_over_draws_a_current_and_a_next_shape()
     {
         var (game, draws) = CountingGame(ShapeKind.Square);
         PlayToGameOver(game);
@@ -149,5 +149,62 @@ public class NextShapeTests
         Assert.NotNull(game.Current);
         Assert.Equal(ShapeKind.Square, game.NextShape);
         Assert.Equal(before + 2, draws());
+    }
+
+    /// <summary>The shapes of the first <paramref name="count"/> blocks, checking each against the box.</summary>
+    private static List<ShapeKind> Blocks(FallingBlockGame game, int count)
+    {
+        var shapes = new List<ShapeKind> { game.Current!.Value.Shape };
+        while (shapes.Count < count)
+        {
+            var next = game.NextShape;
+            AdvanceUntilLock(game);
+            FinishClear(game);
+            Assert.Equal(next, game.Current!.Value.Shape);
+            shapes.Add(game.Current!.Value.Shape);
+        }
+
+        return shapes;
+    }
+
+    [Fact]
+    public void C40_by_default_every_new_game_begins_with_a_full_round()
+    {
+        var game = new FallingBlockGame();
+
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.Equal(Shapes.All, Blocks(game, 7).Order());
+            game.Restart();
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(6)]
+    public void C40_a_restart_in_the_middle_of_a_round_begins_a_new_one(int blocksFirst)
+    {
+        var game = new FallingBlockGame();
+
+        for (var i = 0; i < 50; i++)
+        {
+            Blocks(game, blocksFirst);
+            game.Restart();
+
+            Assert.Equal(Shapes.All, Blocks(game, 7).Order());
+            game.Restart();
+        }
+    }
+
+    [Fact]
+    public void C40_the_box_stays_right_across_the_border_between_rounds()
+    {
+        var game = new FallingBlockGame();
+
+        var shapes = Blocks(game, 9); // Blocks checks the box at every step
+
+        Assert.Equal(Shapes.All, shapes.Take(7).Order());
+        Assert.NotEqual(shapes[7], shapes[8]);
     }
 }

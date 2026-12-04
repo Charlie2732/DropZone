@@ -28,6 +28,15 @@ internal static class GameTestHelpers
         }
     }
 
+    /// <summary>Waits out the stop after a clearing lock (007 C42), if one is on.</summary>
+    public static void FinishClear(FallingBlockGame game)
+    {
+        if (game.Clearing is not null)
+        {
+            game.Advance(FallingBlockGame.RowClearDelay);
+        }
+    }
+
     /// <summary>A comparable snapshot of the whole game state.</summary>
     public static string Snapshot(FallingBlockGame game)
     {
