@@ -39,6 +39,8 @@ public sealed class FallingBlockGame
 
     public bool IsGameOver => Status == GameStatus.GameOver;
 
+    public bool IsPaused => Status == GameStatus.Paused;
+
     public int Score { get; private set; }
 
     public int ClearedRows { get; private set; }
@@ -66,7 +68,7 @@ public sealed class FallingBlockGame
         var changed = false;
         var remaining = elapsed;
 
-        while (!IsGameOver)
+        while (Status == GameStatus.Running)
         {
             var untilFall = CurrentFallInterval - _sinceFall;
             if (untilFall < TimeSpan.Zero)
@@ -115,7 +117,7 @@ public sealed class FallingBlockGame
     /// <returns><c>true</c> if the block moved.</returns>
     public bool PressHorizontal(HorizontalDirection direction)
     {
-        if (IsGameOver)
+        if (Status != GameStatus.Running)
         {
             return false;
         }
@@ -136,7 +138,7 @@ public sealed class FallingBlockGame
     /// <summary>Turns the block a quarter clockwise if the result fits.</summary>
     public bool Rotate()
     {
-        if (Current is not { } piece)
+        if (Status != GameStatus.Running || Current is not { } piece)
         {
             return false;
         }
@@ -153,7 +155,7 @@ public sealed class FallingBlockGame
 
     public void SetSoftDrop(bool on)
     {
-        if (IsGameOver)
+        if (Status != GameStatus.Running)
         {
             return;
         }
@@ -165,6 +167,32 @@ public sealed class FallingBlockGame
     {
         HeldDirection = null;
         IsSoftDropping = false;
+    }
+
+    /// <summary>Contract C23: freezes a running game and lets go of held input. The fall timer is kept.</summary>
+    /// <returns><c>true</c> if the status changed.</returns>
+    public bool Pause()
+    {
+        if (Status != GameStatus.Running)
+        {
+            return false;
+        }
+
+        Status = GameStatus.Paused;
+        ReleaseAllInput();
+        return true;
+    }
+
+    /// <returns><c>true</c> if the status changed.</returns>
+    public bool Resume()
+    {
+        if (Status != GameStatus.Paused)
+        {
+            return false;
+        }
+
+        Status = GameStatus.Running;
+        return true;
     }
 
     /// <summary>

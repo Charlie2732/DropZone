@@ -21,6 +21,15 @@ public class PixelFontTests
         "↓ snabbare",
         "R starta om",
         "M ljud",
+        "Start",
+        "© 2026 DUTCH GAME STUDIOS",
+        "Paus",
+        "Fortsätt",
+        "PAUS",
+        "P paus",
+        "DUTCH GAME",
+        "STUDIOS",
+        "presents",
     ];
 
     private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ0123456789";
@@ -46,7 +55,7 @@ public class PixelFontTests
     [Fact]
     public void C21_each_glyph_stays_inside_5_by_7_and_only_space_is_empty()
     {
-        foreach (var c in Letters + " !:.-/←→↑↓")
+        foreach (var c in Letters + " !:.-/←→↑↓©")
         {
             var pixels = PixelFont.Pixels(c.ToString());
 

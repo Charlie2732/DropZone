@@ -81,6 +81,8 @@ public sealed class AudioPlayer(IJSRuntime js) : IAsyncDisposable
     {
         AudioCommand.StartMusic => CallAsync("startMusic"),
         AudioCommand.StopMusic => CallAsync("stopMusic"),
+        AudioCommand.PauseAudio => CallAsync("pauseAudio"),
+        AudioCommand.ResumeAudio => CallAsync("resumeAudio"),
         AudioCommand.PlayEffect play => CallAsync("playEffect", play.Effect.ToString()),
         AudioCommand.SetMuted mute => CallAsync("setMuted", mute.Muted),
         _ => throw new ArgumentOutOfRangeException(nameof(command), command, null),

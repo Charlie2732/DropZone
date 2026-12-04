@@ -9,23 +9,14 @@ public sealed class SoundDirector
     /// <summary>Sound is on when a game opens (FR-019).</summary>
     public bool Muted { get; private set; }
 
-    /// <summary>The player has pressed a key or clicked in the game at least once.</summary>
-    public bool HasInteracted { get; private set; }
-
     /// <summary>Music is running (audibly or, while muted, silently).</summary>
     public bool MusicPlaying { get; private set; }
 
-    /// <summary>A key press or click in the game. Only the first one matters: it starts the music (FR-012).</summary>
-    public IReadOnlyList<AudioCommand> OnInteraction(bool gameOver)
-    {
-        if (HasInteracted)
-        {
-            return [];
-        }
+    /// <summary>All sound is frozen because the player paused.</summary>
+    public bool Paused { get; private set; }
 
-        HasInteracted = true;
-        return gameOver ? [] : StartMusic();
-    }
+    /// <summary>A game has been started from the title screen: the music begins (feature 004 FR-014).</summary>
+    public IReadOnlyList<AudioCommand> OnGameStart() => StartMusic();
 
     /// <summary>
     /// Turns all sound off or on (FR-016, FR-017). Only the master volume changes: the music keeps running
@@ -54,7 +45,7 @@ public sealed class SoundDirector
 
     /// <summary>
     /// The commands that bring a freshly loaded audio player to the current state. Used when audio becomes
-    /// available after the player has already interacted: commands sent before then were lost.
+    /// available after a game has already started: commands sent before then were lost.
     /// Changes nothing.
     /// </summary>
     public IReadOnlyList<AudioCommand> Replay()
@@ -70,7 +61,34 @@ public sealed class SoundDirector
             commands.Add(new AudioCommand.StartMusic());
         }
 
+        if (Paused)
+        {
+            commands.Add(new AudioCommand.PauseAudio());
+        }
+
         return commands;
+    }
+
+    public IReadOnlyList<AudioCommand> OnPause()
+    {
+        if (Paused)
+        {
+            return [];
+        }
+
+        Paused = true;
+        return [new AudioCommand.PauseAudio()];
+    }
+
+    public IReadOnlyList<AudioCommand> OnResume()
+    {
+        if (!Paused)
+        {
+            return [];
+        }
+
+        Paused = false;
+        return [new AudioCommand.ResumeAudio()];
     }
 
     public IReadOnlyList<AudioCommand> OnGameOver()
@@ -84,20 +102,13 @@ public sealed class SoundDirector
         return [new AudioCommand.StopMusic()];
     }
 
-    /// <summary>A new game: the music starts again from the beginning, once the player has interacted.</summary>
+    /// <summary>A restarted game: the music starts again from the beginning, and a pause ends.</summary>
     public IReadOnlyList<AudioCommand> OnRestart()
     {
-        if (!HasInteracted)
-        {
-            return [];
-        }
-
-        if (MusicPlaying)
-        {
-            return [new AudioCommand.StopMusic(), new AudioCommand.StartMusic()];
-        }
-
-        return StartMusic();
+        List<AudioCommand> commands = MusicPlaying ? [new AudioCommand.StopMusic()] : [];
+        commands.AddRange(StartMusic());
+        commands.AddRange(OnResume());
+        return commands;
     }
 
     private AudioCommand[] StartMusic()

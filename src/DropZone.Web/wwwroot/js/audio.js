@@ -3,6 +3,7 @@
 
 let ctx = null;
 let master = null;
+let paused = false;       // the player has paused: the context stays suspended
 
 // Music. The whole loop arrives in chunks; its first few seconds (the "head") can play before the rest
 // is ready, and the looping buffer then takes over at exactly the sample where the head ends.
@@ -34,7 +35,7 @@ export function init() {
 
         // Browsers keep the context suspended until a real user gesture (research.md R7).
         const unlock = () => {
-            context.resume().catch(() => { });
+            resumeUnlessPaused(context);
             document.removeEventListener("pointerdown", unlock, true);
             document.removeEventListener("keydown", unlock, true);
         };
@@ -46,7 +47,7 @@ export function init() {
             if (document.hidden) {
                 context.suspend().catch(() => { });
             } else {
-                context.resume().catch(() => { });
+                resumeUnlessPaused(context);
             }
         });
 
@@ -167,6 +168,34 @@ export function setMuted(muted) {
     }
 
     master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.01);
+}
+
+/** Freezes all sound where it is. A suspended context stops its clock, so the song keeps its place. */
+export function pauseAudio() {
+    if (!ctx) {
+        return;
+    }
+
+    paused = true;
+    ctx.suspend().catch(() => { });
+}
+
+/** Continues from where pauseAudio froze the sound. While the tab is hidden it waits for the return. */
+export function resumeAudio() {
+    if (!ctx) {
+        return;
+    }
+
+    paused = false;
+    if (!document.hidden) {
+        resumeUnlessPaused(ctx);
+    }
+}
+
+function resumeUnlessPaused(context) {
+    if (!paused) {
+        context.resume().catch(() => { });
+    }
 }
 
 /** The loop is ready while the head plays: schedule it to continue where the head ends. */

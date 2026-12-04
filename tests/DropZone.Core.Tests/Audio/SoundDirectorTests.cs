@@ -9,44 +9,28 @@ public class SoundDirectorTests
     private static readonly AudioCommand Start = new AudioCommand.StartMusic();
     private static readonly AudioCommand Stop = new AudioCommand.StopMusic();
 
-    // --- Music (US2) ---
+    // --- Music (feature 004 C24: it starts with the game) ---
 
     [Fact]
-    public void C20_a_new_director_has_not_heard_from_the_player()
+    public void C24_a_new_director_plays_nothing()
     {
-        var director = new SoundDirector();
-
-        Assert.False(director.HasInteracted);
-        Assert.False(director.MusicPlaying);
+        Assert.False(new SoundDirector().MusicPlaying);
     }
 
     [Fact]
-    public void C20_music_starts_on_the_first_interaction_only()
+    public void C24_starting_a_game_starts_the_music()
     {
         var director = new SoundDirector();
 
-        Assert.Equal([Start], director.OnInteraction(gameOver: false));
-        Assert.True(director.HasInteracted);
+        Assert.Equal([Start], director.OnGameStart());
         Assert.True(director.MusicPlaying);
-        Assert.Empty(director.OnInteraction(gameOver: false));
-        Assert.Empty(director.OnInteraction(gameOver: false));
-    }
-
-    [Fact]
-    public void C20_a_first_interaction_during_game_over_starts_nothing_but_counts()
-    {
-        var director = new SoundDirector();
-
-        Assert.Empty(director.OnInteraction(gameOver: true));
-        Assert.True(director.HasInteracted);
-        Assert.False(director.MusicPlaying);
     }
 
     [Fact]
     public void C20_game_over_stops_playing_music()
     {
         var director = new SoundDirector();
-        director.OnInteraction(gameOver: false);
+        director.OnGameStart();
 
         Assert.Equal([Stop], director.OnGameOver());
         Assert.False(director.MusicPlaying);
@@ -60,33 +44,80 @@ public class SoundDirectorTests
     }
 
     [Fact]
-    public void C20_restart_before_any_interaction_sends_nothing()
+    public void C24_restart_while_playing_starts_the_music_again_from_the_beginning()
     {
         var director = new SoundDirector();
-
-        Assert.Empty(director.OnRestart());
-        Assert.False(director.MusicPlaying);
-    }
-
-    [Fact]
-    public void C20_restart_while_playing_starts_the_music_again_from_the_beginning()
-    {
-        var director = new SoundDirector();
-        director.OnInteraction(gameOver: false);
+        director.OnGameStart();
 
         Assert.Equal([Stop, Start], director.OnRestart());
         Assert.True(director.MusicPlaying);
     }
 
     [Fact]
-    public void C20_restart_after_game_over_starts_the_music()
+    public void C24_restart_after_game_over_starts_the_music()
     {
         var director = new SoundDirector();
-        director.OnInteraction(gameOver: false);
+        director.OnGameStart();
         director.OnGameOver();
 
         Assert.Equal([Start], director.OnRestart());
         Assert.True(director.MusicPlaying);
+    }
+
+    // --- Pause (feature 004 C24) ---
+
+    private static readonly AudioCommand PauseAudio = new AudioCommand.PauseAudio();
+    private static readonly AudioCommand ResumeAudio = new AudioCommand.ResumeAudio();
+
+    private static SoundDirector Playing()
+    {
+        var director = new SoundDirector();
+        director.OnGameStart();
+        return director;
+    }
+
+    [Fact]
+    public void C24_pause_and_resume_each_send_one_command_when_they_apply()
+    {
+        var director = Playing();
+
+        Assert.Empty(director.OnResume());
+        Assert.Equal([PauseAudio], director.OnPause());
+        Assert.True(director.Paused);
+        Assert.Empty(director.OnPause());
+        Assert.Equal([ResumeAudio], director.OnResume());
+        Assert.False(director.Paused);
+    }
+
+    [Fact]
+    public void C24_restart_while_paused_starts_over_and_resumes_audio()
+    {
+        var director = Playing();
+        director.OnPause();
+
+        Assert.Equal([Stop, Start, ResumeAudio], director.OnRestart());
+        Assert.False(director.Paused);
+    }
+
+    [Fact]
+    public void C24_muting_while_paused_never_resumes_audio()
+    {
+        var director = Playing();
+        director.OnPause();
+
+        Assert.Equal([new AudioCommand.SetMuted(true)], director.ToggleMute());
+        Assert.Equal([new AudioCommand.SetMuted(false)], director.ToggleMute());
+        Assert.True(director.Paused);
+    }
+
+    [Fact]
+    public void C24_replay_restates_mute_music_and_pause_in_that_order()
+    {
+        var director = Playing();
+        director.ToggleMute();
+        director.OnPause();
+
+        Assert.Equal([new AudioCommand.SetMuted(true), Start, PauseAudio], director.Replay());
     }
 
     // --- Mute (US3) ---
@@ -115,12 +146,12 @@ public class SoundDirectorTests
         var director = new SoundDirector();
         director.ToggleMute();
 
-        Assert.Equal([Start], director.OnInteraction(gameOver: false));
+        Assert.Equal([Start], director.OnGameStart());
         Assert.Equal([Stop, Start], director.OnRestart());
         Assert.True(director.Muted);
     }
 
-    // --- Audio that becomes available late (the player pressed a key before it loaded) ---
+    // --- Audio that becomes available late (the game was started before it loaded) ---
 
     [Fact]
     public void C20_replay_of_a_fresh_director_sends_nothing()
@@ -132,7 +163,7 @@ public class SoundDirectorTests
     public void C20_replay_restates_running_music_and_mute()
     {
         var director = new SoundDirector();
-        director.OnInteraction(gameOver: false);
+        director.OnGameStart();
         director.ToggleMute();
 
         Assert.Equal([new AudioCommand.SetMuted(true), Start], director.Replay());
@@ -143,7 +174,7 @@ public class SoundDirectorTests
     public void C20_replay_after_game_over_does_not_start_music()
     {
         var director = new SoundDirector();
-        director.OnInteraction(gameOver: false);
+        director.OnGameStart();
         director.OnGameOver();
 
         Assert.Empty(director.Replay());
@@ -171,9 +202,9 @@ public class SoundDirectorTests
     }
 
     [Fact]
-    public void C20_effects_play_before_the_first_interaction_once_audio_is_allowed()
+    public void C20_effects_do_not_depend_on_the_music()
     {
-        // Effects do not depend on the music; the browser decides whether they can be heard yet.
+        // The browser decides whether they can be heard yet.
         Assert.Equal([Landed], new SoundDirector().OnLocks([new LockEvent(0)]));
     }
 
@@ -193,7 +224,7 @@ public class SoundDirectorTests
     public void C20_toggling_works_after_game_over()
     {
         var director = new SoundDirector();
-        director.OnInteraction(gameOver: false);
+        director.OnGameStart();
         director.OnGameOver();
 
         Assert.Equal([new AudioCommand.SetMuted(true)], director.ToggleMute());
