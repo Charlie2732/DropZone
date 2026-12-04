@@ -1,12 +1,16 @@
 @page "/"
 @using System.Diagnostics
+@using System.Globalization
+@using DropZone.Core.Audio
+@using DropZone.Web.Audio
 @implements IAsyncDisposable
+@inject AudioPlayer Audio
 
 <PageTitle>DropZone</PageTitle>
 
 <div class="game" data-testid="game" tabindex="0" @ref="_gameElement"
-     @onkeydown="OnKeyDown" @onkeyup="OnKeyUp" @onfocusout="OnFocusOut">
-    <h1 class="title">DropZone</h1>
+     @onkeydown="OnKeyDown" @onkeyup="OnKeyUp" @onfocusout="OnFocusOut" @onpointerdown="OnPointerDown">
+    <h1 class="title"><PixelText Text="DropZone" /></h1>
 
     <div class="board">
         <div class="play-area" data-testid="play-area"
@@ -25,22 +29,32 @@
         </div>
 
         <aside class="hud">
-            <p class="stat" data-testid="score"><span>Poäng</span> <strong>@_game.Score</strong></p>
-            <p class="stat" data-testid="rows"><span>Rader</span> <strong>@_game.ClearedRows</strong></p>
-            <p class="stat" data-testid="level"><span>Nivå</span> <strong>@_game.Level</strong></p>
+            <p class="stat" data-testid="score"><PixelText Text="Poäng" Class="label" />@(" ")<PixelText Text="@_game.Score.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
+            <p class="stat" data-testid="rows"><PixelText Text="Rader" Class="label" />@(" ")<PixelText Text="@_game.ClearedRows.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
+            <p class="stat" data-testid="level"><PixelText Text="Nivå" Class="label" />@(" ")<PixelText Text="@_game.Level.ToString(CultureInfo.InvariantCulture)" Class="value" /></p>
 
-            <p class="status" data-testid="status" aria-live="polite">
-                @(_game.IsGameOver ? $"Spelet är slut! Slutpoäng: {_game.Score}" : "")
-            </p>
+            <p class="status" data-testid="status" aria-live="polite">@if (_game.IsGameOver)
+                {
+                    <PixelText Text="Spelet är slut!" />@(" ")<PixelText Text="@($"Slutpoäng: {_game.Score.ToString(CultureInfo.InvariantCulture)}")" />
+                }</p>
 
-            <button type="button" class="restart" data-testid="restart" @onclick="OnRestartClick">Starta om</button>
+            <button type="button" class="restart" data-testid="restart" @onclick="OnRestartClick"><PixelText Text="Starta om" /></button>
 
-            <p class="hint" data-testid="hint">
-                <kbd>←</kbd> <kbd>→</kbd> flytta<br />
-                <kbd>↑</kbd> rotera<br />
-                <kbd>↓</kbd> snabbare<br />
-                <kbd>R</kbd> starta om
-            </p>
+            @* contracts/ui.md: aria-pressed="true" while sound is off. *@
+            <button type="button" class="sound" data-testid="sound" aria-pressed="@(_sound.Muted ? "true" : "false")" @onclick="OnSoundClick">
+                <svg class="speaker" viewBox="0 0 7 7" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+                    <path fill="currentColor" d="@(_sound.Muted ? SpeakerOff : SpeakerOn)" />
+                </svg>
+                <PixelText Text="@(_sound.Muted ? "Ljud: av" : "Ljud: på")" />
+            </button>
+
+            <div class="hint" data-testid="hint">
+                <span class="hint-line"><kbd><PixelText Text="←" /></kbd>@(" ")<kbd><PixelText Text="→" /></kbd>@(" ")<PixelText Text="flytta" /></span>
+                <span class="hint-line"><kbd><PixelText Text="↑" /></kbd>@(" ")<PixelText Text="rotera" /></span>
+                <span class="hint-line"><kbd><PixelText Text="↓" /></kbd>@(" ")<PixelText Text="snabbare" /></span>
+                <span class="hint-line"><kbd><PixelText Text="R" /></kbd>@(" ")<PixelText Text="starta om" /></span>
+                <span class="hint-line"><kbd><PixelText Text="M" /></kbd>@(" ")<PixelText Text="ljud" /></span>
+            </div>
         </aside>
     </div>
 </div>
@@ -50,8 +64,15 @@
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan MaxGap = TimeSpan.FromMilliseconds(250);
 
+    // research.md R12: a 7×7 pixel speaker, with sound waves when on and a cross when off.
+    private const string Speaker = "M3 0h1v7h-1zM2 1h1v5h-1zM0 2h2v3h-2z";
+    private const string SpeakerOn = Speaker + "M5 2h1v3h-1zM6 1h1v5h-1z";
+    private const string SpeakerOff = Speaker + "M4 2h1v1h-1zM6 2h1v1h-1zM5 3h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1z";
+
     private readonly FallingBlockGame _game = new();
+    private readonly SoundDirector _sound = new();
     private readonly Stopwatch _stopwatch = new();
+    private bool _wasGameOver;
     private readonly CancellationTokenSource _cts = new();
     private ElementReference _gameElement;
     private PeriodicTimer? _timer;
@@ -92,6 +113,47 @@
         _lastTick = _stopwatch.Elapsed;
         _timer = new PeriodicTimer(TickInterval);
         _loop = RunLoopAsync(_timer, _cts.Token);
+        _ = LoadAudioAsync();
+    }
+
+    /// <summary>contracts/ui.md Audio wiring: prepare sound without holding up the game.</summary>
+    private async Task LoadAudioAsync()
+    {
+        if (!await Audio.InitAsync())
+        {
+            return; // no Web Audio: play silently (FR-021)
+        }
+
+        // A key press before the module loaded sent its commands into the void: restate them.
+        Play(_sound.Replay());
+
+        await Audio.LoadEffectsAsync(); // tiny: ready almost at once
+        await Audio.LoadMusicAsync(Song.DropZoneTheme);
+    }
+
+    /// <summary>Hands the director's commands to the audio player, in order, without waiting.</summary>
+    private void Play(IReadOnlyList<AudioCommand> commands)
+    {
+        if (commands.Count > 0)
+        {
+            _ = Audio.SendAsync(commands);
+        }
+    }
+
+    /// <summary>
+    /// After <c>Advance</c>: one effect per lock (US4), then game over to the sound director once, when it
+    /// happens.
+    /// </summary>
+    private void AfterGameChange()
+    {
+        Play(_sound.OnLocks(_game.TakeLockEvents()));
+
+        if (_game.IsGameOver && !_wasGameOver)
+        {
+            Play(_sound.OnGameOver());
+        }
+
+        _wasGameOver = _game.IsGameOver;
     }
 
     private async Task RunLoopAsync(PeriodicTimer timer, CancellationToken token)
@@ -111,6 +173,7 @@
 
                 if (_game.Advance(gap))
                 {
+                    AfterGameChange();
                     StateHasChanged();
                 }
             }
@@ -123,9 +186,13 @@
 
     private void Restart()
     {
-        _game.Restart();
+        _game.Restart(); // also drops lock events not yet played
         _lastTick = _stopwatch.Elapsed;
+        _wasGameOver = false;
+        Play(_sound.OnRestart());
     }
+
+    private void OnPointerDown(PointerEventArgs e) => Play(_sound.OnInteraction(_game.IsGameOver));
 
     // contracts/ui.md: key repeats are ignored; the core does hold-repeat itself.
     // Returning without a state change still re-renders, which is harmless for a 231-cell grid.
@@ -135,6 +202,8 @@
         {
             return;
         }
+
+        Play(_sound.OnInteraction(_game.IsGameOver)); // the first key press starts the music (FR-012)
 
         switch (e.Key)
         {
@@ -152,6 +221,9 @@
                 break;
             case "r" or "R":
                 Restart();
+                break;
+            case "m" or "M":
+                Play(_sound.ToggleMute()); // every state, held arrows untouched (FR-017)
                 break;
         }
     }
@@ -173,6 +245,13 @@
     }
 
     private void OnFocusOut(FocusEventArgs e) => _game.ReleaseAllInput();
+
+    private async Task OnSoundClick()
+    {
+        Play(_sound.ToggleMute());
+        // Return focus to the container so the arrow keys keep working (FR-020).
+        await _gameElement.FocusAsync();
+    }
 
     private async Task OnRestartClick()
     {

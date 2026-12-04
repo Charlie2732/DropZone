@@ -7,6 +7,7 @@
     <title>DropZone</title>
     <base href="/" />
     <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/palette.css" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="DropZone.Web.styles.css" />
     <script type="importmap"></script>
@@ -26,6 +27,9 @@
         <a href="." class="reload">Ladda om</a>
         <span class="dismiss">&#x2715;</span>
     </div>
+    <!-- Opening the audio device can block the page for up to a second in some browsers. Do it while the
+         game is still downloading, not during play. The game imports the same module instance later. -->
+    <script type="module">import("./js/audio.js").then(m => m.init()).catch(() => { });</script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>
 

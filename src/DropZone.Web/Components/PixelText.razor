@@ -1,0 +1,44 @@
+@* Draws text in DropZone's pixel font as one crisp SVG path (research.md R9, FR-001).
+   The plain text stays in a visually hidden span for screen readers and data-testid checks. *@
+@using System.Globalization
+@using System.Text
+
+<span class="pixel-text @Class">
+    @if (_width > 0)
+    {
+        <svg viewBox="0 0 @_width @PixelFont.GlyphHeight" aria-hidden="true" focusable="false" shape-rendering="crispEdges"
+             style="width: calc(var(--font-px, 2px) * @(_width * Scale)); height: calc(var(--font-px, 2px) * @(PixelFont.GlyphHeight * Scale));">
+            <path fill="currentColor" d="@_path" />
+        </svg>
+    }
+    <span class="sr-only">@Text</span>
+</span>
+
+@code {
+    /// <summary>The text to draw. Every character must be supported by <see cref="PixelFont"/>.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    /// <summary>Size multiplier on top of the CSS variable <c>--font-px</c> (screen pixels per font pixel).</summary>
+    [Parameter]
+    public int Scale { get; set; } = 1;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private int _width;
+    private string _path = "";
+
+    protected override void OnParametersSet()
+    {
+        _width = PixelFont.Measure(Text).Width;
+
+        var d = new StringBuilder();
+        foreach (var (x, y) in PixelFont.Pixels(Text))
+        {
+            d.Append(CultureInfo.InvariantCulture, $"M{x} {y}h1v1h-1z");
+        }
+
+        _path = d.ToString();
+    }
+}

@@ -81,9 +81,16 @@ Rationale: Original content keeps DropZone legally safe and gives it its own ide
 
 - **Target**: Modern evergreen browsers on desktop; mobile/touch support is in scope only when
   a spec requires it.
-- **Tech stack**: Not yet decided. The first implementation plan MUST propose a stack, justify
-  it against Principles III and V, and get owner approval (Principle IV) before any code is
-  written. Once approved it is recorded here by amendment.
+- **Tech stack** (approved by the owner; features 001–003):
+  - C# / .NET 10 with Blazor WebAssembly (standalone, static files), no third-party runtime
+    packages.
+  - Game rules, audio synthesis and font data live in the `DropZone.Core` class library; tests
+    use xUnit.
+  - JavaScript is limited to small, project-owned ES modules that wrap browser APIs Blazor
+    cannot reach (currently `wwwroot/js/audio.js` for Web Audio, approved 2026-12-04). Such
+    modules MUST NOT hold game rules. Each new module or JS dependency needs owner approval
+    (Principle IV).
+  - Changing any of the above requires an amendment.
 - **Performance**: Gameplay SHOULD hold a steady 60 fps on a mid-range laptop; each plan MUST
   state concrete performance and load-size targets for its feature.
 - **Assets**: Stored in the repository (or a documented asset pipeline) together with their
@@ -113,4 +120,4 @@ Rationale: Original content keeps DropZone legally safe and gives it its own ide
 - **Compliance**: Every plan, task list and review MUST check against these principles;
   `/speckit-analyze` findings that conflict with the constitution are treated as CRITICAL.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+**Version**: 1.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04

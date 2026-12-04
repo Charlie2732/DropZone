@@ -12,6 +12,9 @@ public sealed class FallingBlockGame
 
     private readonly Func<ShapeKind> _nextShape;
 
+    /// <summary>Locks since the last <see cref="TakeLockEvents"/> (contract C13, research.md R6).</summary>
+    private readonly List<LockEvent> _lockEvents = [];
+
     /// <summary>Time accumulated toward the next fall step.</summary>
     private TimeSpan _sinceFall;
 
@@ -164,9 +167,25 @@ public sealed class FallingBlockGame
         IsSoftDropping = false;
     }
 
+    /// <summary>
+    /// Contract C13: the locks recorded since the last call, in order, one per locked block. Empties the list.
+    /// </summary>
+    public IReadOnlyList<LockEvent> TakeLockEvents()
+    {
+        if (_lockEvents.Count == 0)
+        {
+            return [];
+        }
+
+        LockEvent[] events = [.. _lockEvents];
+        _lockEvents.Clear();
+        return events;
+    }
+
     /// <summary>Starts a new game.</summary>
     public void Restart()
     {
+        _lockEvents.Clear();
         Stack.Clear();
         Score = 0;
         ClearedRows = 0;
@@ -231,6 +250,7 @@ public sealed class FallingBlockGame
             StepInterval = Scoring.StepIntervalFor(Level);
         }
 
+        _lockEvents.Add(new LockEvent(rows));
         IsSoftDropping = false;
         Spawn();
     }

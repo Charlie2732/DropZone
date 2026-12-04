@@ -1,131 +1,203 @@
+/* 8-bit look (feature 003, research.md R10). Colors only from css/palette.css (C22). */
+
 .game {
-    /* research.md R10: cells sized so 21 rows + title always fit; the page never scrolls (FR-011). */
-    --cell: min(4vh, 7vw);
-    --wall: #6b7394;
-    --floor: #9aa3c7;
+    /* A cell is always 8 × 8 "pixels" of whole screen pixels, at least 8px (FR-007).
+       Budget: 21 rows + 2 frame rows + 3 for the title high; 11 columns + 2 frame + ~11 for the HUD wide. */
+    --cell: max(8px, round(down, min(100vh / 26, 100vw / 24), 8px));
+    --px: calc(var(--cell) / 8);
+    /* Screen pixels per font pixel for ordinary text; the title uses --px. */
+    --font-px: max(2px, round(down, calc(var(--px) * 0.6), 1px));
     height: 100vh;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.75rem;
-    padding: 1rem;
+    gap: calc(var(--px) * 4);
+    padding: calc(var(--px) * 2);
     outline: none;
     overflow: hidden;
 }
 
 .title {
     margin: 0;
-    font-size: 1.6rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: #f2a93b;
+    color: var(--c-amber);
+    --font-px: var(--px);
+    line-height: 0;
 }
 
 .board {
     display: flex;
     align-items: flex-start;
-    gap: 1.25rem;
+    gap: calc(var(--px) * 6);
 }
 
-/* FR-001: grid with visible side walls and floor; top stays open */
+/* FR-005: every cell edge drawn 1 pixel wide in grid color. FR-006: brick frame on all four sides. */
 .play-area {
     display: grid;
     grid-template-columns: repeat(var(--columns), var(--cell));
     grid-template-rows: repeat(var(--rows), var(--cell));
     background:
-        linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
-        linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
-        #1c1f2b;
-    border-left: 6px solid var(--wall);
-    border-right: 6px solid var(--wall);
-    border-bottom: 8px solid var(--floor);
-    border-top: 2px dashed #ffffff22;
+        linear-gradient(var(--c-grid) var(--px), transparent var(--px)) 0 0 / var(--cell) var(--cell),
+        linear-gradient(90deg, var(--c-grid) var(--px), transparent var(--px)) 0 0 / var(--cell) var(--cell),
+        var(--c-board);
+    border: var(--cell) solid var(--c-stone);
+    border-image: url("img/frame.svg") 8 / var(--cell) round;
+    image-rendering: pixelated;
 }
 
 .cell {
     box-sizing: border-box;
 }
 
+/* FR-002: hard 1-pixel ink outline, paper highlight top/left, dark shadow bottom/right. No blur, no radius. */
 .block {
-    margin: 1px;
-    border-radius: 4px;
+    --hi: var(--c-paper);
     background: var(--shape);
-    box-shadow: inset 0 -3px 0 #0004, inset 0 2px 0 #fff5;
+    box-shadow:
+        inset 0 0 0 var(--px) var(--c-ink),
+        inset calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--hi),
+        inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--lo);
 }
 
-/* research.md R11: DropZone's own palette (FR-003, FR-021) */
-.shape-line { --shape: #ff6f61; }
-.shape-square { --shape: #2ec4b6; }
-.shape-tee { --shape: #f2a93b; }
-.shape-left-hook { --shape: #b48ef0; }
-.shape-right-hook { --shape: #a8d65a; }
-.shape-left-step { --shape: #ff7eb6; }
-.shape-right-step { --shape: #5b8def; }
-
-.block.falling {
-    box-shadow: inset 0 -3px 0 #0004, inset 0 2px 0 #fff5, 0 0 8px var(--shape);
-}
+/* data-model.md Palette: base / shadow per shape (hues kept from 002). */
+.shape-line { --shape: var(--c-coral); --lo: var(--c-ember); }
+.shape-square { --shape: var(--c-teal); --lo: var(--c-deep-teal); }
+.shape-tee { --shape: var(--c-amber); --lo: var(--c-ember); }
+.shape-left-hook { --shape: var(--c-violet); --lo: var(--c-dusk); }
+.shape-right-hook { --shape: var(--c-lime); --lo: var(--c-deep-teal); }
+.shape-left-step { --shape: var(--c-pink); --lo: var(--c-ember); }
+.shape-right-step { --shape: var(--c-blue); --lo: var(--c-dusk); }
 
 .hud {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    min-width: 10rem;
+    gap: calc(var(--px) * 3);
+    min-width: calc(var(--cell) * 7);
+}
+
+/* Square panels with a 1-pixel bevel. */
+.stat,
+.status,
+.hint {
+    margin: 0;
+    padding: calc(var(--px) * 3);
+    background: var(--c-board);
+    box-shadow:
+        inset 0 0 0 var(--px) var(--c-ink),
+        inset calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--c-grid),
+        inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--c-ink);
 }
 
 .stat {
-    margin: 0;
     display: flex;
     justify-content: space-between;
-    gap: 1rem;
-    padding: 0.4rem 0.7rem;
-    border-radius: 6px;
-    background: #1c1f2b;
+    align-items: center;
+    gap: calc(var(--px) * 4);
 }
 
-    .stat span {
-        color: #9aa3c7;
+    .stat ::deep .label {
+        color: var(--c-mist);
     }
 
-    .stat strong {
-        font-variant-numeric: tabular-nums;
+    .stat ::deep .value {
+        color: var(--c-paper);
     }
 
 .status {
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: #ff6f61;
-    min-height: 1.5em;
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--px) * 2);
+    color: var(--c-coral);
 }
 
+    .status:empty {
+        display: none;
+    }
+
+/* Buttons: amber blocks with the same bevel as the game blocks. */
 .restart {
     font: inherit;
-    font-weight: 600;
-    padding: 0.5rem 1.4rem;
+    padding: calc(var(--px) * 3) calc(var(--px) * 4);
     border: 0;
-    border-radius: 999px;
-    background: #f2a93b;
-    color: #14161f;
+    border-radius: 0;
+    background: var(--c-amber);
+    color: var(--c-ink);
     cursor: pointer;
+    display: flex;
+    justify-content: center;
+    box-shadow:
+        inset 0 0 0 var(--px) var(--c-ink),
+        inset calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--c-paper),
+        inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--c-ember);
 }
 
     .restart:hover {
-        background: #ffc46b;
+        background: var(--c-paper);
     }
 
+    .restart:focus-visible {
+        outline: var(--px) solid var(--c-paper);
+        outline-offset: var(--px);
+    }
+
+/* Sound button (research.md R12): same shape as the restart button, in the quieter panel colors. */
+.sound {
+    font: inherit;
+    padding: calc(var(--px) * 3) calc(var(--px) * 4);
+    border: 0;
+    border-radius: 0;
+    background: var(--c-grid);
+    color: var(--c-paper);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: calc(var(--px) * 2);
+    box-shadow:
+        inset 0 0 0 var(--px) var(--c-ink),
+        inset calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--c-stone),
+        inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--c-board);
+}
+
+    .sound:hover {
+        background: var(--c-stone);
+    }
+
+    .sound[aria-pressed="true"] {
+        color: var(--c-mist);
+    }
+
+    .sound:focus-visible {
+        outline: var(--px) solid var(--c-paper);
+        outline-offset: var(--px);
+    }
+
+.speaker {
+    width: calc(var(--font-px) * 7);
+    height: calc(var(--font-px) * 7);
+    image-rendering: pixelated;
+}
+
 .hint {
-    margin: 0;
-    font-size: 0.85rem;
-    line-height: 1.7;
-    color: #9aa3c7;
+    --font-px: max(2px, round(down, calc(var(--px) / 2), 1px));
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--px) * 2);
+    color: var(--c-mist);
+}
+
+.hint-line {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--px) * 2);
 }
 
 kbd {
-    padding: 0 0.35em;
-    border: 1px solid #6b7394;
-    border-radius: 4px;
-    font-family: inherit;
+    display: inline-flex;
+    padding: var(--px);
+    color: var(--c-paper);
+    background: var(--c-grid);
+    box-shadow:
+        inset 0 0 0 var(--px) var(--c-ink);
 }

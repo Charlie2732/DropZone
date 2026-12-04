@@ -1,0 +1,20 @@
+/* DropZone's own 16-color palette (research.md R11, FR-003). Every other stylesheet and the
+   frame SVG use only these colors; tests/DropZone.Core.Tests/Presentation/PaletteTests checks it. */
+:root {
+    --c-ink: #0d0b1a;
+    --c-board: #241f3d;
+    --c-grid: #3b3463;
+    --c-stone: #6b63a8;
+    --c-mist: #c9c2e8;
+    --c-paper: #f7f1e3;
+    --c-coral: #ff5a4e;
+    --c-ember: #8f1d2c;
+    --c-amber: #ffb030;
+    --c-teal: #3fd6c0;
+    --c-deep-teal: #1d6b74;
+    --c-lime: #9be05a;
+    --c-blue: #4d8cff;
+    --c-violet: #b07cff;
+    --c-pink: #ff7ec8;
+    --c-dusk: #4a2a8a;
+}
