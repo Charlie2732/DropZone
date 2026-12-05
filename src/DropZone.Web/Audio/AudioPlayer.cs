@@ -30,12 +30,14 @@ public sealed class AudioPlayer(IJSRuntime js) : IAsyncDisposable
     }
 
     /// <summary>
-    /// Renders the song in 0.25 s chunks and streams them to the player (research.md R8). Rendering yields
+    /// Renders the song with this track number in chunks and streams them to the player (research.md R8). Rendering yields
     /// between chunks, so the game keeps running; small chunks keep each pause in the game loop short.
     /// The first <paramref name="headSeconds"/> can play as soon as they arrive, while the rest is still
-    /// being rendered; the seamless loop takes over where they end (contracts/audio-interop.md).
+    /// being rendered; the seamless loop takes over where they end (contracts/audio-interop.md). A
+    /// <paramref name="pause"/> between chunks leaves the game more time (feature 010).
     /// </summary>
-    public async Task LoadMusicAsync(Song song, int chunkSamples = Synthesizer.SampleRate / 4, int headSeconds = 6)
+    public async Task LoadMusicAsync(
+        int track, Song song, int chunkSamples = Synthesizer.SampleRate / 4, int headSeconds = 6, TimeSpan pause = default)
     {
         if (!IsAvailable)
         {
@@ -46,10 +48,15 @@ public sealed class AudioPlayer(IJSRuntime js) : IAsyncDisposable
         var head = Math.Min(total, headSeconds * Synthesizer.SampleRate);
         await foreach (var chunk in Synthesizer.RenderSongChunks(song, chunkSamples))
         {
-            await CallAsync("appendMusic", PcmBuffer.ToPcm16(chunk), Synthesizer.SampleRate, total, head);
+            await CallAsync("appendMusic", track, PcmBuffer.ToPcm16(chunk), Synthesizer.SampleRate, total, head);
             if (!IsAvailable)
             {
                 return;
+            }
+
+            if (pause > TimeSpan.Zero)
+            {
+                await Task.Delay(pause);
             }
         }
     }
@@ -79,7 +86,7 @@ public sealed class AudioPlayer(IJSRuntime js) : IAsyncDisposable
 
     public Task SendAsync(AudioCommand command) => command switch
     {
-        AudioCommand.StartMusic => CallAsync("startMusic"),
+        AudioCommand.StartMusic start => CallAsync("startMusic", start.Track),
         AudioCommand.StopMusic => CallAsync("stopMusic"),
         AudioCommand.PauseAudio => CallAsync("pauseAudio"),
         AudioCommand.ResumeAudio => CallAsync("resumeAudio"),

@@ -5,16 +5,15 @@ let ctx = null;
 let master = null;
 let paused = false;       // the player has paused: the context stays suspended
 
-// Music. The whole loop arrives in chunks; its first few seconds (the "head") can play before the rest
-// is ready, and the looping buffer then takes over at exactly the sample where the head ends.
-let music = null;          // AudioBuffer of the whole loop, filled by appendMusic
-let musicFilled = 0;       // samples received so far
-let musicReady = false;
-let head = null;           // AudioBuffer with the first headSamples of the loop
-let headSource = null;     // playing head, while the loop is not ready
+// Music, one entry per song (010 contracts). A whole loop arrives in chunks. The first song's first few
+// seconds (the "head") can play before the rest is ready, and the looping buffer then takes over at exactly
+// the sample where the head ends.
+const songs = new Map();   // track → { buffer, filled, ready, head }
+let wanted = null;         // a track asked for that cannot play yet; the current music goes on meanwhile
+let headSource = null;     // playing a head, while its loop is not ready
+let headSong = null;       // the song headSource belongs to
 let headStartedAt = 0;     // ctx.currentTime when the head started
-let loopSource = null;     // playing looped music
-let startWhenReady = false;
+let loopSource = null;     // playing a looped song
 
 /** Creates the audio context. Returns false (and does nothing more) if Web Audio is unavailable. */
 export function init() {
@@ -65,59 +64,68 @@ export function init() {
 }
 
 /**
- * Adds the next chunk of the music. The buffer is created on the first chunk. Once headSamples have
- * arrived the head can play; once all totalSamples have arrived the seamless loop is ready.
+ * Adds the next chunk of a song. Its buffer is created on the first chunk. Once headSamples have arrived
+ * (0: no head) the head can play; once all totalSamples have arrived the seamless loop is ready.
  */
-export function appendMusic(pcm16, sampleRate, totalSamples, headSamples) {
+export function appendMusic(track, pcm16, sampleRate, totalSamples, headSamples) {
     if (!ctx) {
         return;
     }
 
-    if (!music) {
-        music = ctx.createBuffer(1, totalSamples, sampleRate);
-        musicFilled = 0;
+    let song = songs.get(track);
+    if (!song) {
+        song = { buffer: ctx.createBuffer(1, totalSamples, sampleRate), filled: 0, ready: false, head: null };
+        songs.set(track, song);
     }
 
     const samples = pcm16ToFloats(pcm16);
-    music.copyToChannel(samples, 0, musicFilled);
-    musicFilled += samples.length;
+    song.buffer.copyToChannel(samples, 0, song.filled);
+    song.filled += samples.length;
 
-    if (!head && headSamples > 0 && musicFilled >= headSamples && musicFilled < music.length) {
+    if (!song.head && headSamples > 0 && song.filled >= headSamples && song.filled < song.buffer.length) {
         const part = new Float32Array(headSamples);
-        music.copyFromChannel(part, 0, 0);
-        head = ctx.createBuffer(1, headSamples, sampleRate);
-        head.copyToChannel(part, 0);
-        if (startWhenReady) {
-            startMusic();
+        song.buffer.copyFromChannel(part, 0, 0);
+        song.head = ctx.createBuffer(1, headSamples, sampleRate);
+        song.head.copyToChannel(part, 0);
+        if (wanted === track) {
+            startMusic(track);
         }
     }
 
-    if (!musicReady && musicFilled >= music.length) {
-        musicReady = true;
-        if (headSource) {
+    if (!song.ready && song.filled >= song.buffer.length) {
+        song.ready = true;
+        if (headSource && headSong === song) {
             takeOverFromHead();
-        } else if (startWhenReady) {
-            startMusic();
+        } else if (wanted === track) {
+            startMusic(track);
         }
     }
 }
 
-/** Starts the music from the beginning. Remembered if not even the head is ready yet. */
-export function startMusic() {
+/**
+ * Starts a song from the beginning. If not even its head is ready yet, it is remembered, whatever plays now
+ * goes on, and it starts as soon as it can.
+ */
+export function startMusic(track) {
     if (!ctx) {
         return;
     }
 
-    stopSources();
-    startWhenReady = false;
+    const song = songs.get(track);
+    if (!song?.ready && !song?.head) {
+        wanted = track;
+        return;
+    }
 
-    if (musicReady) {
-        startLoop(ctx.currentTime, 0);
-    } else if (head) {
-        headSource = play(head, false, ctx.currentTime, 0);
-        headStartedAt = ctx.currentTime;
+    wanted = null;
+    stopSources();
+
+    if (song.ready) {
+        startLoop(song, ctx.currentTime, 0);
     } else {
-        startWhenReady = true;
+        headSource = play(song.head, false, ctx.currentTime, 0);
+        headSong = song;
+        headStartedAt = ctx.currentTime;
     }
 }
 
@@ -126,7 +134,7 @@ export function stopMusic() {
         return;
     }
 
-    startWhenReady = false;
+    wanted = null;
     stopSources();
 }
 
@@ -203,18 +211,18 @@ function resumeUnlessPaused(context) {
 
 /** The loop is ready while the head plays: schedule it to continue where the head ends. */
 function takeOverFromHead() {
-    const headEnd = headStartedAt + head.duration;
+    const headEnd = headStartedAt + headSong.head.duration;
     if (headEnd > ctx.currentTime + 0.05) {
-        startLoop(headEnd, head.duration);
+        startLoop(headSong, headEnd, headSong.head.duration);
     } else {
         // The head already ran out: continue right away from where it stopped.
         stopHead();
-        startLoop(ctx.currentTime, head.duration);
+        startLoop(headSong, ctx.currentTime, headSong.head.duration);
     }
 }
 
-function startLoop(when, offset) {
-    loopSource = play(music, true, when, offset);
+function startLoop(song, when, offset) {
+    loopSource = play(song.buffer, true, when, offset);
 }
 
 function play(buffer, loop, when, offset) {

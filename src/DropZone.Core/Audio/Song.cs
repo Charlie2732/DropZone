@@ -1,7 +1,7 @@
 namespace DropZone.Core.Audio;
 
 /// <summary>A looping piece of music: tempo, length and notes (data-model.md Song).</summary>
-public sealed class Song
+public sealed partial class Song
 {
     public Song(int tempo, int stepsPerBeat, int lengthSteps, IReadOnlyList<NoteEvent> notes)
     {
@@ -60,13 +60,11 @@ public sealed class Song
 
     private static Song BuildTheme()
     {
-        const string rest = ". . . . . . . . . . . . . . . .";
-
         // ---- Pulse 1: lead melody (25 % duty) ----
         string[] lead =
         [
             // Intro: drums and bass only.
-            rest, rest, rest, rest,
+            Rest, Rest, Rest, Rest,
 
             // A: Cm
             "C5 - - G4 - - C5 - D5 - Eb5 - D5 - C5 -",
@@ -105,7 +103,7 @@ public sealed class Song
         static string Arp(string a, string b, string c, string d) => string.Join(' ', Enumerable.Repeat($"{a} {b} {c} {d}", 4));
         string[] harmony =
         [
-            rest, rest, rest, rest,
+            Rest, Rest, Rest, Rest,
 
             Arp("C4", "Eb4", "G4", "C5"), Arp("C4", "Eb4", "G4", "C5"),
             Arp("F4", "Ab4", "C5", "F5"), Arp("F4", "Ab4", "C5", "F5"),
@@ -164,12 +162,23 @@ public sealed class Song
             groove, groove, fill, bigFill,
         ];
 
-        const int bars = 24;
+        return Score(160, lead, harmony, bass, drums);
+    }
+
+    private const string Rest = ". . . . . . . . . . . . . . . .";
+
+    /// <summary>
+    /// Turns four voices, written bar by bar in sixteenths, into a song with the game's mix: lead on a 25 %
+    /// pulse, harmony on a 50 % pulse, triangle bass and noise drums.
+    /// </summary>
+    private static Song Score(int tempo, string[] lead, string[] harmony, string[] bass, string[] drums)
+    {
+        var bars = lead.Length;
         foreach (var (name, voiceBars) in new[] { ("lead", lead), ("harmony", harmony), ("bass", bass), ("drums", drums) })
         {
             if (voiceBars.Length != bars)
             {
-                throw new InvalidOperationException($"The theme's {name} has {voiceBars.Length} bars, not {bars}.");
+                throw new InvalidOperationException($"The {name} has {voiceBars.Length} bars, not {bars}.");
             }
 
             for (var i = 0; i < bars; i++)
@@ -177,7 +186,7 @@ public sealed class Song
                 var steps = voiceBars[i].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
                 if (steps != 16)
                 {
-                    throw new InvalidOperationException($"Bar {i + 1} of the theme's {name} has {steps} steps, not 16.");
+                    throw new InvalidOperationException($"Bar {i + 1} of the {name} at {tempo} BPM has {steps} steps, not 16.");
                 }
             }
         }
@@ -190,6 +199,6 @@ public sealed class Song
             .. PatternParser.Parse(Voice.Noise, string.Join(" | ", drums), 0, 0.9, null),
         ];
 
-        return new Song(tempo: 160, stepsPerBeat: 4, lengthSteps: bars * 16, notes);
+        return new Song(tempo, stepsPerBeat: 4, lengthSteps: bars * 16, notes);
     }
 }

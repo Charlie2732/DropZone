@@ -347,7 +347,14 @@
         Play(_session.ReplaySound());
 
         await Audio.LoadEffectsAsync(); // tiny: ready almost at once
-        await Audio.LoadMusicAsync(Song.DropZoneTheme);
+        await Audio.LoadMusicAsync(0, Song.Playlist[0]);
+
+        // The later songs are not needed for minutes: one at a time, gently, so play stays smooth (010).
+        for (var track = 1; track < Song.Playlist.Count; track++)
+        {
+            await Audio.LoadMusicAsync(
+                track, Song.Playlist[track], Synthesizer.SampleRate / 8, headSeconds: 0, pause: TimeSpan.FromMilliseconds(30));
+        }
     }
 
     /// <summary>Hands the session's commands to the audio player, in order, without waiting.</summary>

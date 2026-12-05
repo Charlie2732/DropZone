@@ -179,6 +179,8 @@ public sealed class GameSession
             commands.AddRange(_sound.OnGameOver());
         }
 
+        commands.AddRange(_sound.OnLevel(Game.Level)); // nothing once the music has stopped
+
         _wasGameOver = Game.IsGameOver;
         return new SessionUpdate(true, commands);
     }

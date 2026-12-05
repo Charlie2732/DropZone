@@ -7,8 +7,8 @@ public abstract record AudioCommand
     {
     }
 
-    /// <summary>Start the music from the beginning.</summary>
-    public sealed record StartMusic : AudioCommand;
+    /// <summary>Start a song of <see cref="Song.Playlist"/> from the beginning.</summary>
+    public sealed record StartMusic(int Track = 0) : AudioCommand;
 
     public sealed record StopMusic : AudioCommand;
 

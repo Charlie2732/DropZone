@@ -61,6 +61,13 @@ general 8-bit style is borrowed, not any specific piece.
 - Originality listening check (SC-003): TODO before merge, by the owner. At least 5 listeners who know
   classic 8-bit games hear the theme; none may name an existing tune or say it closely resembles one.
 
+Feature 010 added two more songs, composed the same way for the same voices: "Brick Rush" (D minor,
+180 BPM, 24 bars, 32 s) and "Last Row" (E minor, 200 BPM, 28 bars, 34 s). Neither is transcribed,
+adapted or derived from any existing tune.
+
+- Source: the scores of the two new songs are in `src/DropZone.Core/Audio/Song.Playlist.cs`.
+- License: same as the DropZone project.
+
 ## Sound effects
 
 Original work made for DropZone (feature 003). Both effects are synthesized at runtime from

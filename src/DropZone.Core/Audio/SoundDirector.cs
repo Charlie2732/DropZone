@@ -15,6 +15,22 @@ public sealed class SoundDirector
     /// <summary>All sound is frozen because the player paused.</summary>
     public bool Paused { get; private set; }
 
+    /// <summary>The song playing, or last played: a number in <see cref="Song.Playlist"/>.</summary>
+    public int Track { get; private set; }
+
+    /// <summary>Contract C68: the level's song takes over, if music plays and it is another one.</summary>
+    public IReadOnlyList<AudioCommand> OnLevel(int level)
+    {
+        var track = Song.TrackForLevel(level);
+        if (!MusicPlaying || track == Track)
+        {
+            return [];
+        }
+
+        Track = track;
+        return [new AudioCommand.StartMusic(track)];
+    }
+
     /// <summary>A game has been started from the title screen: the music begins (feature 004 FR-014).</summary>
     public IReadOnlyList<AudioCommand> OnGameStart() => StartMusic();
 
@@ -58,7 +74,7 @@ public sealed class SoundDirector
 
         if (MusicPlaying)
         {
-            commands.Add(new AudioCommand.StartMusic());
+            commands.Add(new AudioCommand.StartMusic(Track));
         }
 
         if (Paused)
@@ -114,6 +130,7 @@ public sealed class SoundDirector
     private AudioCommand[] StartMusic()
     {
         MusicPlaying = true;
-        return [new AudioCommand.StartMusic()];
+        Track = 0; // every game begins with the first song
+        return [new AudioCommand.StartMusic(Track)];
     }
 }
