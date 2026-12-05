@@ -735,3 +735,152 @@ kbd {
         --next-cell: calc(32px / 3);
     }
 }
+
+/* ---- Space background (feature 011) ---------------------------------------------------------------
+   Layers, front to back: moon, ringed planet, stars, the glow along the bottom. One art pixel is --px. */
+.game {
+    --theme-line: var(--c-stone);
+    isolation: isolate; /* the twinkling layers stay behind the contents */
+    background-color: var(--c-ink);
+    background-repeat: no-repeat, no-repeat, repeat, repeat-x;
+    background-position: left calc(var(--px) * 12) top calc(var(--px) * 14), right calc(var(--px) * -14) bottom calc(var(--px) * -8), center top, left bottom;
+    background-size:
+        calc(var(--px) * 24) calc(var(--px) * 24),
+        calc(var(--px) * 124) calc(var(--px) * 96),
+        calc(var(--px) * 192) calc(var(--px) * 192),
+        calc(var(--px) * 4) calc(var(--px) * 48);
+    image-rendering: pixelated;
+}
+
+.game.theme-1 {
+    background-image: url("img/moon-1.svg"), url("img/planet-1.svg"), url("img/stars.svg"), url("img/haze-1.svg");
+}
+
+.game.theme-2 {
+    background-image: url("img/moon-2.svg"), url("img/planet-2.svg"), url("img/stars.svg"), url("img/haze-2.svg");
+}
+
+.game.theme-3 {
+    background-image: url("img/moon-3.svg"), url("img/planet-3.svg"), url("img/stars.svg"), url("img/haze-3.svg");
+}
+
+.game.theme-2 { --theme-line: var(--c-violet); }
+.game.theme-3 { --theme-line: var(--c-coral); }
+
+.theme-2 .play-area {
+    border-image-source: url("img/frame-2.svg");
+}
+
+.theme-3 .play-area {
+    border-image-source: url("img/frame-3.svg");
+}
+
+.game::before,
+.game::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url("img/twinkle-1.svg") 0 0 / calc(var(--px) * 160) calc(var(--px) * 160);
+}
+
+.game::after {
+    background-image: url("img/twinkle-2.svg");
+    background-size: calc(var(--px) * 232) calc(var(--px) * 232);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .game::before,
+    .game::after {
+        animation: twinkle 1.7s steps(3) infinite alternate;
+    }
+
+    .game::after {
+        animation-duration: 2.9s;
+        animation-delay: -1.3s;
+    }
+}
+
+@keyframes twinkle {
+    from { opacity: 1; }
+    to { opacity: 0.15; }
+}
+
+/* The side panel stands on a dark plate with an edge in the theme's color. Shadows only: no room is taken. */
+.hud {
+    background: var(--c-ink);
+    box-shadow:
+        0 0 0 calc(var(--px) * 2) var(--c-ink),
+        0 0 0 calc(var(--px) * 3) var(--theme-line);
+}
+
+/* Text straight on the sky gets its own dark ground. */
+.copyright {
+    padding: calc(var(--px) * 2);
+    background: var(--c-ink);
+}
+
+/* An ink edge of one art pixel, so that no star runs into the heading's letters. */
+.title {
+    filter:
+        drop-shadow(var(--px) 0 0 var(--c-ink))
+        drop-shadow(calc(var(--px) * -1) 0 0 var(--c-ink))
+        drop-shadow(0 var(--px) 0 var(--c-ink))
+        drop-shadow(0 calc(var(--px) * -1) 0 var(--c-ink));
+}
+
+/* Fetches the later themes' art early, so that a change of level never shows a gap. */
+.art-preload {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    background-image:
+        url("img/moon-2.svg"), url("img/planet-2.svg"), url("img/haze-2.svg"), url("img/frame-2.svg"),
+        url("img/moon-3.svg"), url("img/planet-3.svg"), url("img/haze-3.svg"), url("img/frame-3.svg");
+}
+
+/* An upright phone: the status row is a band across the top with an edge in the theme's color. */
+@media (pointer: coarse) and (orientation: portrait) {
+    .hud {
+        box-shadow: 0 calc(var(--dot) * 2) 0 0 var(--theme-line);
+    }
+}
+
+/* Touch screens: stars only, as the owner chose. The play area fills most of a phone, above all in
+   fullscreen, so the stars are drawn inside it too. */
+@media (pointer: coarse) {
+    .game {
+        background-repeat: repeat, repeat-x;
+        background-position: center top, left bottom;
+        background-size:
+            calc(var(--px) * 192) calc(var(--px) * 192),
+            calc(var(--px) * 4) calc(var(--px) * 48);
+    }
+
+    .game.theme-1 {
+        background-image: url("img/stars.svg"), url("img/haze-1.svg");
+    }
+
+    .game.theme-2 {
+        background-image: url("img/stars.svg"), url("img/haze-2.svg");
+    }
+
+    .game.theme-3 {
+        background-image: url("img/stars.svg"), url("img/haze-3.svg");
+    }
+
+    .play-area {
+        background:
+            linear-gradient(var(--c-grid) var(--px), transparent var(--px)) 0 0 / var(--cell) var(--cell),
+            linear-gradient(90deg, var(--c-grid) var(--px), transparent var(--px)) 0 0 / var(--cell) var(--cell),
+            url("img/stars.svg") 0 0 / calc(var(--px) * 192) calc(var(--px) * 192),
+            var(--c-ink);
+        background-clip: padding-box;
+    }
+
+    .art-preload {
+        background-image: url("img/haze-2.svg"), url("img/frame-2.svg"), url("img/haze-3.svg"), url("img/frame-3.svg");
+    }
+}

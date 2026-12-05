@@ -14,8 +14,10 @@
 
 <PageTitle>DropZone</PageTitle>
 
-<div class="game @(Fullscreen.IsFullscreen ? "is-fullscreen" : null)" data-testid="game" tabindex="0" @ref="_gameElement"
+<div class="game theme-@Theme @(Fullscreen.IsFullscreen ? "is-fullscreen" : null)" data-testid="game" tabindex="0" @ref="_gameElement"
      @onkeydown="OnKeyDown" @onkeyup="OnKeyUp" @onfocusout="OnFocusOut">
+    <div class="art-preload" aria-hidden="true"></div>
+
     @if (_session.Screen == Screen.Splash)
     {
         <div class="splash" data-testid="splash">
@@ -212,6 +214,9 @@
     private TimeSpan _lastTick;
 
     private FallingBlockGame Round => _session.Game;
+
+    /// <summary>011 contracts: the colors follow the level of a game; before one they are the first.</summary>
+    private int Theme => _session.Screen == Screen.Game ? LevelTheme.For(Round.Level) : 1;
 
     private bool OffersFullscreen => Fullscreen.Offer != FullscreenOffer.None;
 

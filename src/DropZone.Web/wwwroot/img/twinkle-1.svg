@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" shape-rendering="crispEdges">
+  <!-- Stars that twinkle (feature 011). -->
+  <path fill="#c9c2e8" d="M22 7h1v1h-1zM21 8h1v1h-1zM23 8h1v1h-1zM22 9h1v1h-1zM102 13h1v1h-1zM101 14h1v1h-1zM103 14h1v1h-1zM102 15h1v1h-1zM110 67h1v1h-1zM109 68h1v1h-1zM111 68h1v1h-1zM110 69h1v1h-1zM52 113h1v1h-1zM51 114h1v1h-1zM53 114h1v1h-1zM130 114h1v1h-1zM52 115h1v1h-1zM129 115h1v1h-1zM131 115h1v1h-1zM130 116h1v1h-1zM71 149h1v1h-1zM70 150h1v1h-1zM72 150h1v1h-1zM71 151h1v1h-1z"/>
+  <path fill="#f7f1e3" d="M22 8h1v1h-1zM102 14h1v1h-1zM110 68h1v1h-1zM52 114h1v1h-1zM130 115h1v1h-1zM71 150h1v1h-1z"/>
+  <path fill="#6b63a8" d="M52 111h1v1h-1zM52 112h1v1h-1zM130 112h1v1h-1zM130 113h1v1h-1zM49 114h2v1h-2zM54 114h2v1h-2zM127 115h2v1h-2zM132 115h2v1h-2zM52 116h1v1h-1zM52 117h1v1h-1zM130 117h1v1h-1zM130 118h1v1h-1z"/>
+</svg>
